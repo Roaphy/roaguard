@@ -23,3 +23,14 @@ lines:
     release_date: "2026-04-21"
     eol_date: "2034-04-30"
     latest_known_minor: "9.7.4"
+  - cycle: "26.7"
+    lts: false
+    supported: false
+    release_date: "2026-07-28"
+    eol_date: "2026-10-20"
+    latest_known_minor: "26.7.1"
+  - cycle: "26.10"
+    lts: false
+    supported: true
+    release_date: "2026-10-20"
+    latest_known_minor: "26.10.0"
