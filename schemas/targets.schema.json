@@ -1,0 +1,110 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Roaphy/roaguard/schemas/targets.schema.json",
+  "title": "roaguard target inventory",
+  "description": "Target inventory and secret references only. Plaintext passwords are rejected; network scope is enforced separately by allowlist.yaml.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "targets"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "targets": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "engine", "host", "port", "auth"],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$"
+          },
+          "engine": {
+            "type": "string",
+            "enum": [
+              "mysql",
+              "postgresql",
+              "mariadb",
+              "proxysql",
+              "mongodb",
+              "redis",
+              "opensearch",
+              "clickhouse",
+              "cassandra"
+            ]
+          },
+          "flavor": {
+            "type": "string",
+            "enum": ["mysql", "percona", "pxc", "postgresql"]
+          },
+          "host": {
+            "type": "string",
+            "minLength": 1
+          },
+          "port": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 65535
+          },
+          "database": {
+            "type": "string",
+            "minLength": 1
+          },
+          "mode": {
+            "description": "default uses zero-DDL least-privilege grants (hash checks return MANUAL); full enables opt-in Mode B boolean views / SECURITY DEFINER helper.",
+            "type": "string",
+            "enum": ["default", "full"],
+            "default": "default"
+          },
+          "tls": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "verify": { "type": "boolean", "default": true },
+              "ca_file": { "type": "string", "minLength": 1 },
+              "client_cert_file": { "type": "string", "minLength": 1 },
+              "client_key_file": { "type": "string", "minLength": 1 },
+              "insecure_skip_verify": { "type": "boolean", "default": false }
+            }
+          },
+          "auth": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["username"],
+            "not": { "required": ["password"] },
+            "properties": {
+              "username": { "type": "string", "minLength": 1 },
+              "password_env": {
+                "type": "string",
+                "pattern": "^[A-Z_][A-Z0-9_]*$"
+              },
+              "vault_ref": {
+                "type": "string",
+                "pattern": "^vault://"
+              },
+              "password_file": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "oneOf": [
+              { "required": ["password_env"] },
+              { "required": ["vault_ref"] },
+              { "required": ["password_file"] }
+            ]
+          },
+          "param_overrides": {
+            "type": "object"
+          },
+          "labels": {
+            "type": "object",
+            "additionalProperties": { "type": "string" }
+          }
+        }
+      }
+    }
+  }
+}

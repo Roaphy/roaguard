@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+# MySQL lifecycle metadata (generated during M0 verification pass, 2026-12-29).
+# Source: https://endoflife.date/api/mysql.json (third-party aggregator; cross-check
+# manually against Oracle Lifetime Support Policy / MySQL Supported Platforms).
+engine: mysql
+as_of: "2026-12-29"
+source: "https://endoflife.date/mysql"
+source_kind: aggregator
+stale_after_days: 180
+lines:
+  - cycle: "8.0"
+    lts: true
+    release_date: "2018-04-19"
+    eol_date: "2026-04-30"
+    latest_known_minor: "8.0.46"
+  - cycle: "8.4"
+    lts: true
+    release_date: "2024-04-30"
+    eol_date: "2032-04-30"
+    latest_known_minor: "8.4.13"
+  - cycle: "9.7"
+    lts: true
+    release_date: "2026-04-21"
+    eol_date: "2034-04-30"
+    latest_known_minor: "9.7.4"

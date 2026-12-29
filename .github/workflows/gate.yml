@@ -1,0 +1,20 @@
+name: gate
+
+# Runs the shared Roaphy Gate compliance check in strict mode.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  gate:
+    name: gate
+    permissions:
+      contents: read
+    uses: Roaphy/.github/.github/workflows/reusable-roaphy-gate.yml@8635663e4535207e56a572e885283b688e01b461 # main
+    with:
+      strict: true

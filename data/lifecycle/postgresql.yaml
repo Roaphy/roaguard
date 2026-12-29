@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: Apache-2.0
+# PostgreSQL major version lifecycle metadata (verified 2026-12-29).
+# Source: https://www.postgresql.org/support/versioning/ (official vendor page).
+engine: postgresql
+as_of: "2026-12-29"
+source: "https://www.postgresql.org/support/versioning/"
+source_kind: official
+stale_after_days: 180
+lines:
+  - cycle: "14"
+    supported: false
+    release_date: "2021-09-30"
+    eol_date: "2026-11-12"
+    latest_known_minor: "14.25"
+  - cycle: "15"
+    supported: true
+    release_date: "2022-10-13"
+    eol_date: "2027-11-11"
+    latest_known_minor: "15.20"
+  - cycle: "16"
+    supported: true
+    release_date: "2023-09-14"
+    eol_date: "2028-11-09"
+    latest_known_minor: "16.16"
+  - cycle: "17"
+    supported: true
+    release_date: "2024-09-26"
+    eol_date: "2029-11-08"
+    latest_known_minor: "17.12"
+  - cycle: "18"
+    supported: true
+    release_date: "2025-09-25"
+    eol_date: "2030-11-14"
+    latest_known_minor: "18.7"
+  - cycle: "19"
+    supported: true
+    release_date: "2026-11-19"
+    eol_date: "2031-11-19"
+    latest_known_minor: "19.0"

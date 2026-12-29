@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0
+
+// Command roaguard is a defensive, read-only security configuration auditor
+// for open-source databases. This M0 entrypoint exposes version and usage only.
+package main
+
+import (
+	"fmt"
+	"io"
+	"os"
+
+	"github.com/Roaphy/roaguard/internal/version"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
+}
+
+func run(args []string, stdout, stderr io.Writer) int {
+	if len(args) == 0 || args[0] == "-h" || args[0] == "--help" || args[0] == "help" {
+		printUsage(stdout)
+		return 0
+	}
+	switch args[0] {
+	case "version", "--version", "-v":
+		_, _ = fmt.Fprintln(stdout, version.String())
+		return 0
+	default:
+		_, _ = fmt.Fprintf(stderr, "roaguard: unknown command %q\n", args[0])
+		printUsage(stderr)
+		return 2
+	}
+}
+
+func printUsage(w io.Writer) {
+	_, _ = fmt.Fprintln(w, "roaguard - defensive, read-only database security configuration auditor")
+	_, _ = fmt.Fprintln(w, "")
+	_, _ = fmt.Fprintln(w, "Usage:")
+	_, _ = fmt.Fprintln(w, "  roaguard version   Print build version information")
+	_, _ = fmt.Fprintln(w, "  roaguard help      Show this help text")
+}
