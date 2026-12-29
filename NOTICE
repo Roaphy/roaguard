@@ -16,8 +16,7 @@ the License.
 This product includes software developed by the Roaphy organization
 (https://github.com/Roaphy). See AUTHORS for the contributor list.
 
-Third-party components and their licenses will be listed in
-THIRD_PARTY_NOTICES once external dependencies are added (M1+).
+Third-party components and their licenses are listed in THIRD_PARTY_NOTICES.
 
 Database engine names and product names referenced in checks and documentation
 are trademarks of their respective owners. Check descriptions, rationale, and

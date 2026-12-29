@@ -1,0 +1,10 @@
+Third-Party Software Notices
+============================
+
+roaguard (Apache-2.0) currently has zero external Go module dependencies;
+go.mod uses the Go standard library only.
+
+Note: github.com/santhosh-tekuri/jsonschema/v6 was removed from the M1 plan in
+favor of direct Go validation matching schemas/*.schema.json. This file is kept
+in lockstep with go.mod and will list pinned external modules (for example,
+modernc.org/sqlite and go.yaml.in/yaml/v3) when they are added in M1b.
