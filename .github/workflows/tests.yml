@@ -1,0 +1,21 @@
+name: tests
+
+# Runs the shared Roaphy Go checks: gofmt, go vet, go test -race,
+# golangci-lint v2 (uncapped), and govulncheck.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: go test
+    permissions:
+      contents: read
+    uses: Roaphy/.github/.github/workflows/reusable-go.yml@8635663e4535207e56a572e885283b688e01b461 # main
+    with:
+      go-version: '1.27.x'

@@ -1,0 +1,43 @@
+# OS and editor noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+.idea/
+.vscode/
+.tmpedit/
+
+# Local secrets and environment files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.bundle
+
+# Logs and temporary output
+*.log
+tmp/
+.cache/
+
+# Go build and test output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.out
+coverage.html
+
+# Local SQLite databases
+*.db
+*.db-wal
+*.db-shm
+
+# Web UI build artifacts (M7+)
+web/node_modules/
+web/dist/
+
+# Agent and chat attachments
+.freebuff/
+.cloud-attachments/

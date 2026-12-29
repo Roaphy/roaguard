@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0
+# Percona Server for MySQL and Percona XtraDB Cluster lifecycle metadata.
+# Per Percona's Software Support Lifecycle policy, Percona Server for MySQL
+# matches upstream Oracle MySQL EOL dates.
+engine: percona
+as_of: "2026-12-29"
+source: "https://www.percona.com/services/policies/percona-software-support-lifecycle"
+upstream_reference: "https://endoflife.date/mysql"
+source_kind: vendor_policy_plus_upstream_aggregator
+stale_after_days: 180
+flavors:
+  - percona
+  - pxc
+lines:
+  - cycle: "8.0"
+    lts: true
+    eol_date: "2026-04-30"
+  - cycle: "8.4"
+    lts: true
+    eol_date: "2032-04-30"

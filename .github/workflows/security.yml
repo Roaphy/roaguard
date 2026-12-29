@@ -1,0 +1,24 @@
+name: security
+
+# Shared Roaphy security scans: OpenSSF Scorecard, OSV-Scanner, and Trivy.
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: '23 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    name: security
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+      security-events: write
+    uses: Roaphy/.github/.github/workflows/reusable-security.yml@8635663e4535207e56a572e885283b688e01b461 # main

@@ -1,0 +1,104 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Roaphy/roaguard/schemas/report.schema.json",
+  "title": "roaguard scan report",
+  "description": "Deterministic JSON report envelope emitted by roaguard. All evidence fields are redacted before persistence or export.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "roaguard_version",
+    "scan_id",
+    "started_at",
+    "finished_at",
+    "tls_verification_disabled",
+    "targets",
+    "findings"
+  ],
+  "properties": {
+    "schema_version": { "const": 1 },
+    "roaguard_version": { "type": "string", "minLength": 1 },
+    "scan_id": { "type": "string", "minLength": 1 },
+    "started_at": { "type": "string", "format": "date-time" },
+    "finished_at": { "type": "string", "format": "date-time" },
+    "tls_verification_disabled": { "type": "boolean" },
+    "custom_checks_enabled": { "type": "boolean", "default": false },
+    "scan_digest_sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+    "targets": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "engine", "mode", "version", "tls_verified"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "engine": { "type": "string", "minLength": 1 },
+          "flavor": { "type": "string" },
+          "mode": { "type": "string", "enum": ["default", "full"] },
+          "version": { "type": "string" },
+          "role": { "type": "string" },
+          "tls_verified": { "type": "boolean" }
+        }
+      }
+    },
+    "findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "check_id",
+          "target",
+          "title",
+          "severity",
+          "domain",
+          "kind",
+          "status",
+          "remediation"
+        ],
+        "properties": {
+          "check_id": { "type": "string", "pattern": "^RG-[A-Z0-9]+-[A-Z0-9]+-[0-9]{3}$" },
+          "target": { "type": "string", "minLength": 1 },
+          "title": { "type": "string", "minLength": 1 },
+          "severity": { "type": "string", "enum": ["critical", "high", "medium", "low", "info"] },
+          "domain": { "type": "string", "minLength": 1 },
+          "kind": { "type": "string", "enum": ["config", "lifecycle", "advisory", "manual", "host"] },
+          "status": { "type": "string", "enum": ["PASS", "FAIL", "MANUAL", "SKIPPED", "ERROR"] },
+          "reason": { "type": "string" },
+          "error_class": { "type": "string" },
+          "advisory_label": { "type": "string" },
+          "redacted_evidence": {
+            "type": "array",
+            "items": { "type": "object" }
+          },
+          "remediation": { "type": "string", "minLength": 1 },
+          "references": {
+            "type": "array",
+            "items": { "type": "string", "pattern": "^https://" }
+          },
+          "benchmark_ref": {
+            "oneOf": [
+              { "type": "string" },
+              { "type": "array", "items": { "type": "string" } }
+            ]
+          }
+        },
+        "allOf": [
+          {
+            "if": {
+              "properties": { "kind": { "const": "advisory" } },
+              "required": ["kind"]
+            },
+            "then": {
+              "required": ["advisory_label"],
+              "properties": {
+                "status": { "enum": ["PASS", "MANUAL", "SKIPPED", "ERROR"] },
+                "advisory_label": { "const": "unverified against OS/distro backports" }
+              }
+            }
+          }
+        ]
+      }
+    }
+  }
+}

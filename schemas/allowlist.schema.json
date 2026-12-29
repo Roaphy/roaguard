@@ -1,0 +1,64 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Roaphy/roaguard/schemas/allowlist.schema.json",
+  "title": "roaguard admin-owned target allowlist",
+  "description": "Separate admin-owned, read-only network allowlist restricting which hosts, CIDRs, and ports roaguard is permitted to dial. Kept separate from targets.yaml so GUI users or target editors cannot widen scan scope.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "allowed_ports"],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "allowed_cidrs": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 3 },
+      "uniqueItems": true,
+      "default": []
+    },
+    "allowed_hosts": {
+      "type": "array",
+      "items": { "type": "string", "minLength": 1 },
+      "uniqueItems": true,
+      "default": []
+    },
+    "allowed_ports": {
+      "type": "array",
+      "minItems": 1,
+      "items": { "type": "integer", "minimum": 1, "maximum": 65535 },
+      "uniqueItems": true
+    },
+    "allow_loopback": {
+      "type": "boolean",
+      "default": false
+    },
+    "allow_private_rfc1918": {
+      "type": "boolean",
+      "default": false
+    },
+    "hard_deny_cidrs": {
+      "description": "Informational documentation of non-overridable link-local, metadata, unspecified, and multicast blocks enforced in code regardless of allowlist contents.",
+      "type": "array",
+      "items": { "type": "string", "minLength": 3 },
+      "default": [
+        "0.0.0.0/8",
+        "169.254.0.0/16",
+        "224.0.0.0/4",
+        "255.255.255.255/32",
+        "::/128",
+        "fe80::/10",
+        "ff00::/8"
+      ]
+    }
+  },
+  "anyOf": [
+    {
+      "required": ["allowed_cidrs"],
+      "properties": { "allowed_cidrs": { "minItems": 1 } }
+    },
+    {
+      "required": ["allowed_hosts"],
+      "properties": { "allowed_hosts": { "minItems": 1 } }
+    }
+  ]
+}
