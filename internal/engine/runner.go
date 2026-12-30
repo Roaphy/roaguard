@@ -250,6 +250,15 @@ func (r *Runner) evaluateOne(
 		fact = sess.Fetch(ctx, ref)
 		factCache[ref.Hash] = fact
 	}
+	if len(chk.When) > 0 && fact.ErrorClass == "" && fact.Err == nil {
+		whenOK, whenErr := r.Evaluator.EvalWhen(target.Engine, chk.When, fact.Rows)
+		if whenErr != nil {
+			return finalize(core.StatusError, core.ErrEvaluation, fmt.Sprintf("when precondition: %v", whenErr), false, nil, nil)
+		}
+		if !whenOK {
+			return finalize(core.StatusSkipped, "", "when precondition not met", false, nil, nil)
+		}
+	}
 	out := r.Evaluator.EvaluateCheck(chk, fact, target.ParamOverrides)
 	allowedCols := chk.Evidence
 	if _, isExtract := chk.Expected["extract"]; isExtract {

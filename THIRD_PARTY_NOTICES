@@ -1,10 +1,19 @@
 Third-Party Software Notices
 ============================
 
-roaguard (Apache-2.0) currently has zero external Go module dependencies;
-go.mod uses the Go standard library only.
+roaguard (Apache-2.0) includes the following direct Go module dependencies.
+See go.mod and go.sum for exact pinned transitive versions.
 
-Note: github.com/santhosh-tekuri/jsonschema/v6 was removed from the M1 plan in
-favor of direct Go validation matching schemas/*.schema.json. This file is kept
-in lockstep with go.mod and will list pinned external modules (for example,
-modernc.org/sqlite and go.yaml.in/yaml/v3) when they are added in M1b.
+1. modernc.org/sqlite v1.64.0
+   License: BSD-3-Clause
+   Source: https://gitlab.com/cznic/sqlite
+   Copyright (c) 2017 The Sqlite Authors.
+
+2. go.yaml.in/yaml/v3 v3.0.6
+   License: MIT and Apache-2.0
+   Source: https://github.com/yaml/go-yaml
+   Portions ported from libyaml remain under the MIT license.
+
+Note: github.com/santhosh-tekuri/jsonschema/v6 was intentionally not added;
+checks are validated directly in Go against schemas/*.schema.json. This file
+lists direct dependencies and is kept in lockstep with go.mod.
