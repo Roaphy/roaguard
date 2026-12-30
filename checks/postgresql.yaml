@@ -83,15 +83,25 @@
         mode: any
         requires:
           - pg_catalog.pg_hba_file_rules
-        sql: "SELECT count(*)::bigint AS trust_rule_count FROM pg_catalog.pg_hba_file_rules WHERE auth_method = 'trust'"
+        sql: "SELECT line_number, type, database, user_name, address, auth_method FROM pg_catalog.pg_hba_file_rules WHERE auth_method = 'trust' LIMIT 100"
     projection:
-      - trust_rule_count
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
   expected:
-    eq: 0
+    rows_none: true
   rationale: "Trust authentication allows connections without any credential check."
   remediation: "Replace trust rules in pg_hba.conf with scram-sha-256 or another credential-based method and reload PostgreSQL."
   evidence:
-    - trust_rule_count
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
   ledger_ids:
     - PG-15-VIEW-HBA_SUPERUSER_ONLY
     - PG-15-VIEW-HBA_COLUMNS

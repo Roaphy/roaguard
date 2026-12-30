@@ -264,6 +264,12 @@ func (r *Runner) evaluateOne(
 	if _, isExtract := chk.Expected["extract"]; isExtract {
 		allowedCols = []string{"key", "present", "enabled", "value"}
 	}
+	if _, hasRowsNone := chk.Expected["rows_none"]; hasRowsNone {
+		allowedCols = append(append([]string(nil), allowedCols...), "matched_rows")
+	}
+	if _, hasRowWhere := chk.Expected["row_where"]; hasRowWhere {
+		allowedCols = append(append([]string(nil), allowedCols...), "matched_rows")
+	}
 	return finalize(out.Status, out.ErrorClass, out.Reason, out.HasPositiveEvidence, out.EvidenceRows, allowedCols)
 }
 

@@ -214,6 +214,27 @@ func TestScalarAndRowsetOperators(t *testing.T) {
 	}
 }
 
+func TestRowsNoneEmitsSummaryEvidenceOnPassAndOffendingRowsOnFail(t *testing.T) {
+	ev := NewEvaluator()
+	chk := baseCheck("postgresql", map[string]any{"rows_none": true}, nil)
+	pass := ev.EvaluateCheck(chk, collector.FactResult{Rows: nil}, nil)
+	if pass.Status != core.StatusPass {
+		t.Fatalf("PASS status = %q, want PASS", pass.Status)
+	}
+	if len(pass.EvidenceRows) != 1 || pass.EvidenceRows[0]["matched_rows"] != 0 || len(pass.EvidenceRows[0]) != 1 {
+		t.Fatalf("PASS evidence = %#v, want exactly matched_rows: 0", pass.EvidenceRows)
+	}
+
+	offending := []map[string]any{{"line_number": 42, "auth_method": "trust"}}
+	fail := ev.EvaluateCheck(chk, collector.FactResult{Rows: offending}, nil)
+	if fail.Status != core.StatusFail {
+		t.Fatalf("FAIL status = %q, want FAIL", fail.Status)
+	}
+	if len(fail.EvidenceRows) != 1 || fail.EvidenceRows[0]["auth_method"] != "trust" || fail.EvidenceRows[0]["line_number"] != 42 {
+		t.Fatalf("FAIL evidence = %#v, want offending rule row", fail.EvidenceRows)
+	}
+}
+
 func TestExtractDoesNotLeakRawConninfoOrPaths(t *testing.T) {
 	ev := NewEvaluator()
 	// Semicolon-delimited wsrep_provider_options

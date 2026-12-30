@@ -32,18 +32,33 @@ type queryResult struct {
 	Rows    []map[string]any
 }
 
-func (s *session) applySessionGuards(ctx context.Context) error {
-	ms := s.queryTimeout.Milliseconds()
+func timeoutMillis(d time.Duration) int {
+	ms := int(d.Milliseconds())
 	if ms < 1 {
-		ms = 1
+		return 1
 	}
-	guards := []string{
+	return ms
+}
+
+func sessionGuardStatements(ms int) []string {
+	return []string{
 		fmt.Sprintf("SET statement_timeout = %d", ms),
 		fmt.Sprintf("SET lock_timeout = %d", ms),
 		fmt.Sprintf("SET idle_in_transaction_session_timeout = %d", 2*ms),
 		"SET default_transaction_read_only = on",
+		"SET search_path = pg_catalog",
 	}
-	for _, stmt := range guards {
+}
+
+func transactionGuardStatements(ms int) []string {
+	return []string{
+		fmt.Sprintf("SET LOCAL statement_timeout = %d", ms),
+		fmt.Sprintf("SET LOCAL lock_timeout = %d", ms),
+	}
+}
+
+func (s *session) applySessionGuards(ctx context.Context) error {
+	for _, stmt := range sessionGuardStatements(timeoutMillis(s.queryTimeout)) {
 		if _, err := s.conn.Exec(ctx, stmt); err != nil {
 			return err
 		}
@@ -89,6 +104,13 @@ func (s *session) query(ctx context.Context, sqlText string, maxRows int) (query
 		defer rcancel()
 		_ = tx.Rollback(rctx)
 	}()
+
+	for _, stmt := range transactionGuardStatements(timeoutMillis(s.queryTimeout)) {
+		if _, guardErr := tx.Exec(qctx, stmt); guardErr != nil {
+			class := classifyQueryError(qctx, guardErr)
+			return queryResult{}, class, s.scrub(fmt.Errorf("apply transaction guards: %w", guardErr))
+		}
+	}
 
 	rows, err := tx.Query(qctx, sqlText)
 	if err != nil {
@@ -199,7 +221,7 @@ func (s *session) SelfCheck(ctx context.Context) error {
 // Fingerprint reads the server version, role, and TLS state.
 func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error) {
 	res, _, err := s.query(ctx,
-		"SELECT current_setting('server_version') AS version, pg_catalog.pg_is_in_recovery() AS in_recovery",
+		"SELECT pg_catalog.current_setting('server_version') AS version, pg_catalog.pg_is_in_recovery() AS in_recovery",
 		4)
 	if err != nil {
 		return collector.Fingerprint{}, fmt.Errorf("fingerprint query: %w", err)
