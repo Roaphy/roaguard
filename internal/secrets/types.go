@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"strings"
 )
@@ -33,11 +34,19 @@ var (
 	vaultPrefix = "vault://"
 )
 
-// Value wraps a secret string. Formatting and JSON marshaling return the
-// redaction placeholder; Reveal is the only way to obtain the raw value.
+// Value wraps a secret string. Formatting, JSON marshaling, and slog
+// structured logging return the redaction placeholder; Reveal is the only way
+// to obtain the raw value.
 type Value struct {
 	raw string
 }
+
+var (
+	_ fmt.Stringer   = Value{}
+	_ fmt.GoStringer = Value{}
+	_ json.Marshaler = Value{}
+	_ slog.LogValuer = Value{}
+)
 
 // NewValue wraps raw as a secret Value.
 func NewValue(raw string) Value {
@@ -67,6 +76,11 @@ func (v Value) GoString() string {
 // MarshalJSON always emits the placeholder, never the secret bytes.
 func (v Value) MarshalJSON() ([]byte, error) {
 	return json.Marshal(Redacted)
+}
+
+// LogValue masks the secret in slog structured logs.
+func (v Value) LogValue() slog.Value {
+	return slog.StringValue(Redacted)
 }
 
 // Scrub replaces every non-trivial secret in s with the placeholder. Secrets
