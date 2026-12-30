@@ -32,6 +32,10 @@ func TestCheckGrantsRejectsOverprivilegedAccounts(t *testing.T) {
 		want  string
 	}{
 		{name: "super", grant: "GRANT SUPER ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
+		{name: "select star", grant: "GRANT SELECT ON *.* TO `roaguard_scan`@`%`", want: "disallowed object"},
+		{name: "system user", grant: "GRANT SYSTEM_USER ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
+		{name: "role admin", grant: "GRANT ROLE_ADMIN ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
+		{name: "set any definer", grant: "GRANT SET_ANY_DEFINER ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
 		{name: "all privileges", grant: "GRANT ALL PRIVILEGES ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
 		{name: "process", grant: "GRANT PROCESS ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},
 		{name: "replication client", grant: "GRANT REPLICATION CLIENT ON *.* TO `roaguard_scan`@`%`", want: "disallowed privilege"},

@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -126,7 +127,8 @@ func TestDriverConfigUsesPinnedDialerAndSafeFlags(t *testing.T) {
 		t.Fatalf("unexpected driver TLS config: %+v", cfg.TLS)
 	}
 	if cfg.MultiStatements || cfg.AllowAllFiles || cfg.AllowCleartextPasswords || cfg.AllowOldPasswords || cfg.AllowFallbackToPlaintext {
-		t.Fatalf("unsafe driver flags enabled: %+v", cfg)
+		t.Fatalf("unsafe driver flags enabled: multi=%t files=%t cleartext=%t old=%t plaintext=%t",
+			cfg.MultiStatements, cfg.AllowAllFiles, cfg.AllowCleartextPasswords, cfg.AllowOldPasswords, cfg.AllowFallbackToPlaintext)
 	}
 	if cfg.Timeout <= 0 || cfg.ReadTimeout <= 0 || cfg.WriteTimeout <= 0 {
 		t.Fatalf("timeouts must be set: %v %v %v", cfg.Timeout, cfg.ReadTimeout, cfg.WriteTimeout)
@@ -145,6 +147,60 @@ func TestDriverConfigUsesPinnedDialerAndSafeFlags(t *testing.T) {
 	}
 	if _, dialErr := deniedCfg.DialFunc(context.Background(), "tcp", deniedCfg.Addr); !errors.Is(dialErr, netguard.ErrNotAllowed) {
 		t.Fatalf("dial of metadata IP: got %v, want ErrNotAllowed", dialErr)
+	}
+}
+
+func TestDriverConfigsAreIsolatedAcrossConcurrentScans(t *testing.T) {
+	const allowlistB = `{"schema_version":1,"allowed_cidrs":["10.0.0.0/8"],"allowed_hosts":["db-b.example.test"],"allowed_ports":[3307],"allow_private_rfc1918":true}`
+	guardA := testAllowlistGuard(t)
+	guardB, err := netguard.ParseAllowlist(strings.NewReader(allowlistB))
+	if err != nil {
+		t.Fatalf("ParseAllowlist B: %v", err)
+	}
+	cA := New(guardA, secrets.Resolver{})
+	cB := New(guardB, secrets.Resolver{})
+	creds := secrets.Credentials{Username: "roaguard_scan", Password: secrets.NewValue("canary-concurrent-secret")}
+	targetA := collector.TargetSpec{Name: "a", Host: "db.example.test", Port: 3306, TLS: collector.TLSOptions{Verify: true}}
+	targetB := collector.TargetSpec{Name: "b", Host: "db-b.example.test", Port: 3307, TLS: collector.TLSOptions{Verify: false}}
+
+	type result struct {
+		cfg *mysqldriver.Config
+		err error
+	}
+	results := make([]result, 2)
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		cfg, cfgErr := cA.driverConfig(targetA, 3306, creds)
+		results[0] = result{cfg: cfg, err: cfgErr}
+	}()
+	go func() {
+		defer wg.Done()
+		cfg, cfgErr := cB.driverConfig(targetB, 3307, creds)
+		results[1] = result{cfg: cfg, err: cfgErr}
+	}()
+	wg.Wait()
+	for i, res := range results {
+		if res.err != nil {
+			t.Fatalf("driverConfig[%d]: %v", i, res.err)
+		}
+	}
+	cfgA, cfgB := results[0].cfg, results[1].cfg
+	if cfgA == cfgB || cfgA.TLS == cfgB.TLS {
+		t.Fatal("concurrent scans must not share config or TLS state")
+	}
+	if cfgA.TLS.ServerName != "db.example.test" || cfgB.TLS.ServerName != "db-b.example.test" {
+		t.Fatalf("TLS ServerName crossed scans: A=%q B=%q", cfgA.TLS.ServerName, cfgB.TLS.ServerName)
+	}
+	if cfgA.TLS.InsecureSkipVerify || !cfgB.TLS.InsecureSkipVerify {
+		t.Fatalf("TLS verify state crossed scans: A=%t B=%t", cfgA.TLS.InsecureSkipVerify, cfgB.TLS.InsecureSkipVerify)
+	}
+	if _, dialErr := cfgA.DialFunc(context.Background(), "tcp", "db-b.example.test:3307"); !errors.Is(dialErr, netguard.ErrNotAllowed) {
+		t.Fatalf("allowlist A dialed B's target: got %v, want ErrNotAllowed", dialErr)
+	}
+	if _, dialErr := cfgB.DialFunc(context.Background(), "tcp", "db.example.test:3306"); !errors.Is(dialErr, netguard.ErrNotAllowed) {
+		t.Fatalf("allowlist B dialed A's target: got %v, want ErrNotAllowed", dialErr)
 	}
 }
 
