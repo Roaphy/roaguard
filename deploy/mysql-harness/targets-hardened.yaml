@@ -1,0 +1,11 @@
+schema_version: 1
+targets:
+  - name: mysql-hardened
+    engine: mysql
+    host: 127.0.0.1
+    port: 13306
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD

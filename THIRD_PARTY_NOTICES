@@ -14,6 +14,10 @@ See go.mod and go.sum for exact pinned transitive versions.
    Source: https://github.com/yaml/go-yaml
    Portions ported from libyaml remain under the MIT license.
 
+3. github.com/go-sql-driver/mysql v1.11.0
+   License: MPL-2.0
+   Source: https://github.com/go-sql-driver/mysql
+
 Note: github.com/santhosh-tekuri/jsonschema/v6 was intentionally not added;
 checks are validated directly in Go against schemas/*.schema.json. This file
 lists direct dependencies and is kept in lockstep with go.mod.

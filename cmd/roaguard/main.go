@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Command roaguard is a defensive, read-only security configuration auditor
-// for open-source databases. This M0 entrypoint exposes version and usage only.
+// for open-source databases.
 package main
 
 import (
@@ -25,6 +25,8 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "version", "--version", "-v":
 		_, _ = fmt.Fprintln(stdout, version.String())
 		return 0
+	case "scan":
+		return runScan(args[1:], stdout, stderr)
 	default:
 		_, _ = fmt.Fprintf(stderr, "roaguard: unknown command %q\n", args[0])
 		printUsage(stderr)
@@ -36,6 +38,9 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "roaguard - defensive, read-only database security configuration auditor")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Usage:")
+	_, _ = fmt.Fprintln(w, "  roaguard scan      Scan targets using allowlist and targets files")
 	_, _ = fmt.Fprintln(w, "  roaguard version   Print build version information")
 	_, _ = fmt.Fprintln(w, "  roaguard help      Show this help text")
+	_, _ = fmt.Fprintln(w, "")
+	_, _ = fmt.Fprintln(w, "Run 'roaguard scan --help' for scan options and exit codes.")
 }

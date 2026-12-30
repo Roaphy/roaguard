@@ -8,15 +8,31 @@ import (
 	"context"
 
 	"github.com/Roaphy/roaguard/internal/core"
+	"github.com/Roaphy/roaguard/internal/secrets"
 )
+
+// TLSOptions carries target TLS settings from the inventory. Verification is
+// enabled unless Verify is false or InsecureSkipVerify is explicitly set.
+type TLSOptions struct {
+	Verify             bool
+	InsecureSkipVerify bool
+	CAFile             string
+	ClientCertFile     string
+	ClientKeyFile      string
+}
 
 // TargetSpec describes a target passed to a Collector.
 type TargetSpec struct {
 	Name           string
 	Engine         string
 	Flavor         string
+	Host           string
+	Port           int
+	Database       string
 	Mode           core.ScanMode
 	TLSVerified    bool
+	TLS            TLSOptions
+	Auth           secrets.AuthSpec
 	ParamOverrides map[string]any
 }
 

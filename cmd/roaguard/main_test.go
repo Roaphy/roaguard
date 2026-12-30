@@ -36,7 +36,7 @@ func TestRunHelp(t *testing.T) {
 
 func TestRunUnknownCommand(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := run([]string{"scan"}, &stdout, &stderr)
+	code := run([]string{"frobnicate"}, &stdout, &stderr)
 	if code != 2 {
 		t.Fatalf("exit code = %d, want 2", code)
 	}
