@@ -49,7 +49,7 @@ cleanup() {
 trap cleanup EXIT
 
 echo "Starting MySQL harness containers..."
-compose up -d --wait
+compose up -d --wait --quiet-pull
 
 echo "Building roaguard..."
 (
