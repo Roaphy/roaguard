@@ -100,11 +100,10 @@ func (r *Runner) scanTarget(ctx context.Context, target collector.TargetSpec, re
 		mode = core.ModeDefault
 	}
 	tInfo := core.TargetInfo{
-		Name:        target.Name,
-		Engine:      target.Engine,
-		Flavor:      target.Flavor,
-		Mode:        mode,
-		TLSVerified: target.TLSVerified,
+		Name:   target.Name,
+		Engine: target.Engine,
+		Flavor: target.Flavor,
+		Mode:   mode,
 	}
 
 	col, ok := r.Collectors[target.Engine]
@@ -129,6 +128,7 @@ func (r *Runner) scanTarget(ctx context.Context, target collector.TargetSpec, re
 	}
 	tInfo.Version = fp.Version
 	tInfo.Role = fp.Role
+	tInfo.TLSVerified = fp.TLSVerified
 	if fp.Flavor != "" {
 		tInfo.Flavor = fp.Flavor
 	}

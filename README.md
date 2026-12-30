@@ -13,10 +13,11 @@ force, injection, password cracking, remote OS shell execution, or
 configuration changes. Only scan databases you are explicitly authorized to
 audit.
 
-> **Status: M0 bootstrap.** This repository currently holds the verified
-> specification, JSON schemas, least-privilege `GRANT` scripts, lifecycle data,
-> CI gates, and minimal `roaguard version` CLI skeleton. The core scan engine
-> and collectors start in Milestone M1.
+> **Status:** Milestone 1 foundation is complete (SQLite WAL store, strict YAML
+> check/lifecycle loaders, rule engine, redaction). Milestone 2 adds the
+> `roaguard scan` CLI and the Phase 1 MySQL/Percona/PXC collector with a Docker
+> Compose hardened-vs-weak harness. The PostgreSQL collector and full Phase 1
+> check catalog are next.
 
 ## Scope
 
@@ -58,7 +59,7 @@ audit.
 - [Phase 1 verification ledger](docs/verification-ledger.md)
 - [Security policy](SECURITY.md)
 
-## Build and local checks (M0)
+## Build and local checks
 
 ```bash
 gofmt -l .
@@ -68,6 +69,15 @@ CGO_ENABLED=0 go build -o roaguard ./cmd/roaguard
 ./roaguard version
 bash scripts/check-hygiene.sh
 ```
+
+Run a scan against the split `allowlist.yaml` and `targets.yaml` files:
+
+```bash
+roaguard scan   --allowlist allowlist.yaml   --targets targets.yaml   --db roaguard.db   --report report.json
+```
+
+Exit codes: `0` clean (no `FAIL`/`ERROR`), `1` at least one `FAIL`, `2`
+usage/config/storage error, `3` `ERROR` findings without `FAIL`.
 
 ## License
 

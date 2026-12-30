@@ -20,9 +20,31 @@ import (
 	"github.com/Roaphy/roaguard/internal/store"
 )
 
+func removeTempDirWithRetry(t *testing.T, dir string) {
+	t.Helper()
+	for attempt := 0; attempt < 40; attempt++ {
+		err := os.RemoveAll(dir)
+		if err == nil || errors.Is(err, os.ErrNotExist) {
+			return
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	t.Logf("warning: could not remove temp dir %s", dir)
+}
+
+func tempSQLiteDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "roaguard-sqlite-test-*")
+	if err != nil {
+		t.Fatalf("create temp dir: %v", err)
+	}
+	t.Cleanup(func() { removeTempDirWithRetry(t, dir) })
+	return dir
+}
+
 func openTestStore(t *testing.T, key []byte) (*Store, string) {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), "roaguard.db")
+	path := filepath.Join(tempSQLiteDir(t), "roaguard.db")
 	st, err := Open(path, key)
 	if err != nil {
 		t.Fatalf("Open: %v", err)
@@ -222,7 +244,7 @@ func TestPragmasApplyToEveryPooledConnection(t *testing.T) {
 
 func TestSchemaVersionRecordedAndNewerVersionRejected(t *testing.T) {
 	ctx := context.Background()
-	path := filepath.Join(t.TempDir(), "schema.db")
+	path := filepath.Join(tempSQLiteDir(t), "schema.db")
 	st, openErr := Open(path, nil)
 	if openErr != nil {
 		t.Fatal(openErr)
