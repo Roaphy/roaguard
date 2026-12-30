@@ -113,6 +113,14 @@ if got != want:
     raise SystemExit(f"unexpected findings for {report_path}: {got!r}, want {want!r}")
 if len(report.get("targets", [])) != 1:
     raise SystemExit(f"expected one target in {report_path}")
+for finding in report.get("findings", []):
+    if finding["check_id"] != "RG-PG-AUTH-004":
+        continue
+    evidence = finding.get("redacted_evidence", [])
+    if finding["status"] == "PASS" and evidence != [{"matched_rows": 0}]:
+        raise SystemExit(f"rows_none PASS missing summary evidence: {evidence!r}")
+    if finding["status"] == "FAIL" and not any(row.get("auth_method") == "trust" for row in evidence):
+        raise SystemExit(f"rows_none FAIL missing offending trust rule metadata: {evidence!r}")
 PY
   then
     echo "FAIL: $name report check failed" >&2

@@ -73,6 +73,9 @@ func (e Evaluator) EvaluateCheck(c checks.Check, factRes collector.FactResult, t
 			return errOutcome("rows_none requires boolean")
 		}
 		if (len(factRes.Rows) == 0) == wantNone {
+			if len(factRes.Rows) == 0 {
+				return EvalOutcome{Status: core.StatusPass, HasPositiveEvidence: true, EvidenceRows: []map[string]any{{"matched_rows": 0}}}
+			}
 			return EvalOutcome{Status: core.StatusPass, HasPositiveEvidence: true, EvidenceRows: factRes.Rows}
 		}
 		return EvalOutcome{Status: core.StatusFail, HasPositiveEvidence: true, EvidenceRows: factRes.Rows}
@@ -207,7 +210,7 @@ func evalRowWhere(engine string, rows []map[string]any, raw any) EvalOutcome {
 		}
 	}
 	if len(matched) == 0 {
-		return EvalOutcome{Status: core.StatusPass, HasPositiveEvidence: true}
+		return EvalOutcome{Status: core.StatusPass, HasPositiveEvidence: true, EvidenceRows: []map[string]any{{"matched_rows": 0}}}
 	}
 	return EvalOutcome{Status: core.StatusFail, HasPositiveEvidence: true, EvidenceRows: matched}
 }

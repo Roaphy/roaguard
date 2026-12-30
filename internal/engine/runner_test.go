@@ -195,6 +195,104 @@ func buildTestLifecycle(t *testing.T) *lifecycle.Catalog {
 	return cat
 }
 
+func TestRowsNonePassAndFailThroughJSONReporter(t *testing.T) {
+	const sqlText = "SELECT line_number, auth_method FROM trust_rules"
+	reg, err := checks.NewRegistry([]checks.Check{{
+		ID:           "RG-MY-TST-001",
+		Title:        "Rows-none evidence probe",
+		Engine:       "mysql",
+		VersionRange: ">=8.0.0",
+		Severity:     core.SeverityHigh,
+		Domain:       "authentication",
+		Kind:         core.KindConfig,
+		Query: &checks.QuerySpec{
+			Type: "sql",
+			Statements: []checks.StatementSpec{{
+				ID: "rows", Mode: "any", Requires: []string{}, SQL: sqlText,
+			}},
+			Projection: []string{"line_number", "auth_method"},
+		},
+		Expected:    map[string]any{"rows_none": true},
+		Rationale:   "A clean zero-row result must still carry positive PASS evidence.",
+		Remediation: "Remove matching rows and rescan the target.",
+		Evidence:    []string{"line_number", "auth_method"},
+		References:  []string{"https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html"},
+		Verified:    checks.VerifiedMeta{Status: "verified", Source: "unit test", Checked: "2026-12-30"},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	col := collector.NewFakeCollector("mysql")
+	col.Sessions["rows-none-pass"] = &collector.FakeSession{
+		Info: collector.Fingerprint{Engine: "mysql", Flavor: "mysql", Version: "8.4.13", TLSVerified: true},
+		BySQL: map[string]collector.FactResult{
+			sqlText: {Columns: []string{"line_number", "auth_method"}, Rows: nil},
+		},
+	}
+	col.Sessions["rows-none-fail"] = &collector.FakeSession{
+		Info: collector.Fingerprint{Engine: "mysql", Flavor: "mysql", Version: "8.4.13", TLSVerified: true},
+		BySQL: map[string]collector.FactResult{
+			sqlText: {
+				Columns: []string{"line_number", "auth_method", "rolpassword"},
+				Rows: []map[string]any{
+					{"line_number": 42, "auth_method": "trust", "rolpassword": "SCRAM-SHA-256$4096:CANARY_ROWS_NONE"},
+				},
+			},
+		},
+	}
+	runner := &Runner{
+		Version:    "0.0.0-dev",
+		Registry:   reg,
+		Collectors: map[string]collector.Collector{"mysql": col},
+		Evaluator:  rules.NewEvaluator(),
+		Redactor:   evidence.NewRedactor(),
+		Now:        func() time.Time { return time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC) },
+	}
+	res, err := runner.Run(context.Background(), "scan-rows-none", []collector.TargetSpec{
+		{Name: "rows-none-pass", Engine: "mysql", Mode: core.ModeDefault, TLSVerified: true},
+		{Name: "rows-none-fail", Engine: "mysql", Mode: core.ModeDefault, TLSVerified: true},
+	})
+	if err != nil {
+		t.Fatalf("Runner.Run: %v", err)
+	}
+	blob, err := jsonreport.Marshal(res)
+	if err != nil {
+		t.Fatalf("jsonreport.Marshal: %v", err)
+	}
+	if strings.Contains(string(blob), "CANARY_ROWS_NONE") || strings.Contains(string(blob), "rolpassword") {
+		t.Fatalf("sensitive column leaked into report: %s", blob)
+	}
+	var decoded core.ScanResult
+	if err := json.Unmarshal(blob, &decoded); err != nil {
+		t.Fatal(err)
+	}
+	byTarget := make(map[string]core.Finding, len(decoded.Findings))
+	for _, f := range decoded.Findings {
+		byTarget[f.Target] = f
+	}
+	pass := byTarget["rows-none-pass"]
+	if pass.Status != core.StatusPass {
+		t.Fatalf("rows_none PASS reported as %q (%s), want PASS", pass.Status, pass.Reason)
+	}
+	if len(pass.RedactedEvidence) != 1 || pass.RedactedEvidence[0]["matched_rows"] != float64(0) || len(pass.RedactedEvidence[0]) != 1 {
+		t.Fatalf("rows_none PASS evidence = %#v, want exactly matched_rows: 0", pass.RedactedEvidence)
+	}
+	fail := byTarget["rows-none-fail"]
+	if fail.Status != core.StatusFail {
+		t.Fatalf("rows_none FAIL reported as %q, want FAIL", fail.Status)
+	}
+	if len(fail.RedactedEvidence) != 1 {
+		t.Fatalf("rows_none FAIL evidence rows = %#v, want one offending row", fail.RedactedEvidence)
+	}
+	row := fail.RedactedEvidence[0]
+	if row["auth_method"] != "trust" || row["line_number"] != float64(42) {
+		t.Fatalf("rows_none FAIL evidence = %#v, want offending rule metadata", row)
+	}
+	if _, leaked := row["rolpassword"]; leaked {
+		t.Fatalf("rows_none FAIL evidence kept sensitive column: %#v", row)
+	}
+}
+
 func TestRunnerEndToEndDedupCalVerAndRedaction(t *testing.T) {
 	reg := buildTestRegistry(t)
 	cat := buildTestLifecycle(t)

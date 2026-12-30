@@ -6,6 +6,9 @@ import (
 	"context"
 	"crypto/tls"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,8 +143,8 @@ func TestDriverConfigUsesPinnedDialerAndTLS(t *testing.T) {
 	if cfg.TLSConfig.MinVersion != tls.VersionTLS12 {
 		t.Fatalf("TLS MinVersion = %x, want TLS 1.2", cfg.TLSConfig.MinVersion)
 	}
-	if len(cfg.Fallbacks) != 0 {
-		t.Fatalf("Fallbacks must be empty, got %d", len(cfg.Fallbacks))
+	if cfg.Fallbacks != nil {
+		t.Fatalf("Fallbacks must be nil so TLS cannot fall back to plaintext, got %d", len(cfg.Fallbacks))
 	}
 	if cfg.ConnectTimeout <= 0 {
 		t.Fatalf("ConnectTimeout must be set, got %v", cfg.ConnectTimeout)
@@ -168,6 +171,86 @@ func TestDriverConfigUsesPinnedDialerAndTLS(t *testing.T) {
 	}
 	if _, dialErr := cfg.DialFunc(context.Background(), "unix", "/tmp/.s.PGSQL.5432"); !errors.Is(dialErr, netguard.ErrNotAllowed) {
 		t.Fatalf("dial over unix socket: got %v, want ErrNotAllowed", dialErr)
+	}
+}
+
+func TestTLSFailureDoesNotFallBackToPlaintext(t *testing.T) {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	port := ln.Addr().(*net.TCPAddr).Port
+	allowDoc := fmt.Sprintf(`{"schema_version":1,"allowed_cidrs":["127.0.0.0/8"],"allowed_ports":[%d],"allow_loopback":true}`, port)
+	allowlist, err := netguard.ParseAllowlist(strings.NewReader(allowDoc))
+	if err != nil {
+		t.Fatalf("ParseAllowlist: %v", err)
+	}
+	bytesAfterRefusal := make(chan int, 1)
+	go func() {
+		defer ln.Close()
+		conn, acceptErr := ln.Accept()
+		if acceptErr != nil {
+			bytesAfterRefusal <- -1
+			return
+		}
+		defer conn.Close()
+		_ = conn.SetReadDeadline(time.Now().Add(2 * time.Second))
+		sslRequest := make([]byte, 8)
+		if _, readErr := io.ReadFull(conn, sslRequest); readErr != nil || sslRequest[4] != 0x04 || sslRequest[5] != 0xd2 || sslRequest[6] != 0x16 || sslRequest[7] != 0x2f {
+			bytesAfterRefusal <- -1
+			return
+		}
+		// PostgreSQL refuses SSL with a single 'N' byte.
+		_, _ = conn.Write([]byte{'N'})
+		_ = conn.SetReadDeadline(time.Now().Add(250 * time.Millisecond))
+		extra, _ := io.ReadAll(io.LimitReader(conn, 256))
+		bytesAfterRefusal <- len(extra)
+	}()
+
+	c := New(allowlist, secrets.Resolver{})
+	target := collector.TargetSpec{Name: "no-tls", Host: "127.0.0.1", Port: port, TLS: collector.TLSOptions{Verify: true}}
+	creds := secrets.Credentials{Username: "roaguard_scan", Password: secrets.NewValue("canary-tls-secret")}
+	cfg, err := c.driverConfig(target, target.Host, port, creds)
+	if err != nil {
+		t.Fatalf("driverConfig: %v", err)
+	}
+	if cfg.Fallbacks != nil {
+		t.Fatalf("Fallbacks must be nil, got %d entries", len(cfg.Fallbacks))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if _, connectErr := pgx.ConnectConfig(ctx, cfg); connectErr == nil {
+		t.Fatal("expected TLS connection to fail when server refuses SSL")
+	}
+	if got := <-bytesAfterRefusal; got != 0 {
+		t.Fatalf("client sent %d bytes after TLS refusal, want 0 (plaintext fallback)", got)
+	}
+}
+
+func TestSessionAndTransactionGuards(t *testing.T) {
+	sessionGuards := strings.Join(sessionGuardStatements(5000), "\n")
+	for _, want := range []string{
+		"SET statement_timeout = 5000",
+		"SET lock_timeout = 5000",
+		"SET idle_in_transaction_session_timeout = 10000",
+		"SET default_transaction_read_only = on",
+		"SET search_path = pg_catalog",
+	} {
+		if !strings.Contains(sessionGuards, want) {
+			t.Fatalf("session guards missing %q:\n%s", want, sessionGuards)
+		}
+	}
+	txGuards := strings.Join(transactionGuardStatements(5000), "\n")
+	for _, want := range []string{
+		"SET LOCAL statement_timeout = 5000",
+		"SET LOCAL lock_timeout = 5000",
+	} {
+		if !strings.Contains(txGuards, want) {
+			t.Fatalf("transaction guards missing %q:\n%s", want, txGuards)
+		}
+	}
+	if got := timeoutMillis(0); got != 1 {
+		t.Fatalf("timeoutMillis(0) = %d, want 1", got)
 	}
 }
 
