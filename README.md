@@ -15,9 +15,9 @@ audit.
 
 > **Status:** Milestone 1 foundation is complete (SQLite WAL store, strict YAML
 > check/lifecycle loaders, rule engine, redaction). Milestone 2 adds the
-> `roaguard scan` CLI and the Phase 1 MySQL/Percona/PXC collector with a Docker
-> Compose hardened-vs-weak harness. The PostgreSQL collector and full Phase 1
-> check catalog are next.
+> `roaguard scan` CLI, the Phase 1 MySQL/Percona/PXC and PostgreSQL collectors,
+> starter built-in checks for each engine, and Docker Compose hardened-vs-weak
+> harnesses for both engines. The full Phase 1 check catalog is next.
 
 ## Scope
 

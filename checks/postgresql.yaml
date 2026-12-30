@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in PostgreSQL 15+ starter checks.
+# All statements use metadata-only projections and require no access to
+# pg_authid or application data.
+
+- id: RG-PG-TLS-001
+  title: Require SSL connections
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'ssl'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "on"
+  rationale: "Unencrypted database connections can expose credentials and query data in transit."
+  remediation: "Set ssl=on with server certificates and require hostssl rules in pg_hba.conf."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-SSL
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-001
+  title: Use scram-sha-256 password encryption
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'password_encryption'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "scram-sha-256"
+  rationale: "New password hashes should use SCRAM-SHA-256 instead of the deprecated md5 format."
+  remediation: "Set password_encryption=scram-sha-256 and rotate existing password hashes."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-PASSWORD_ENCRYPTION
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-004
+  title: Disallow trust authentication in pg_hba
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_trust
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: "SELECT line_number, type, database, user_name, address, auth_method FROM pg_catalog.pg_hba_file_rules WHERE auth_method = 'trust' LIMIT 100"
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "Trust authentication allows connections without any credential check."
+  remediation: "Replace trust rules in pg_hba.conf with scram-sha-256 or another credential-based method and reload PostgreSQL."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_SUPERUSER_ONLY
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"

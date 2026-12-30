@@ -237,4 +237,17 @@ func TestHarnessInventoryFilesParse(t *testing.T) {
 			t.Fatalf("harness %s targets = %+v", name, targets)
 		}
 	}
+	pgBase := filepath.Join("..", "..", "deploy", "postgresql-harness")
+	if _, err := LoadAllowlistFile(filepath.Join(pgBase, "allowlist.yaml")); err != nil {
+		t.Fatalf("postgresql harness allowlist: %v", err)
+	}
+	for _, name := range []string{"targets-hardened.yaml", "targets-weak.yaml"} {
+		targets, err := LoadTargetsFile(filepath.Join(pgBase, name))
+		if err != nil {
+			t.Fatalf("postgresql harness %s: %v", name, err)
+		}
+		if len(targets) != 1 || targets[0].Engine != "postgresql" {
+			t.Fatalf("postgresql harness %s targets = %+v", name, targets)
+		}
+	}
 }
