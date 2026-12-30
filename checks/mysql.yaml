@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in MySQL / Percona Server / PXC checks.
+# All statements use metadata-only projections and require no extra privileges
+# beyond SHOW VARIABLES in grants/mysql-default.sql.
+
+- id: RG-MY-TLS-001
+  title: Require secure transport
+  engine: mysql
+  version_range: ">=8.0.0"
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SHOW VARIABLES LIKE 'require_secure_transport'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "ON"
+  rationale: "Unencrypted database connections can expose credentials and query data in transit."
+  remediation: "Set require_secure_transport=ON and persist it in the server configuration."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - MY-8.0-V-REQUIRE_SECURE_TRANSPORT
+    - MY-8.4-V-REQUIRE_SECURE_TRANSPORT
+  references:
+    - "https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html"
+  verified:
+    status: verified
+    source: "MySQL 8.0/8.4 mysqld --help --verbose and server system variables reference"
+    checked: "2026-12-29"
+
+- id: RG-MY-NET-002
+  title: Enable skip_name_resolve
+  engine: mysql
+  version_range: ">=8.0.0"
+  severity: low
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SHOW VARIABLES LIKE 'skip_name_resolve'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "ON"
+  rationale: "Reverse DNS lookups can be abused for host-name based account spoofing and add connection latency."
+  remediation: "Set skip_name_resolve=ON and use IP-based account hosts in the server configuration."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - MY-8.0-V-SKIP_NAME_RESOLVE
+    - MY-8.4-V-SKIP_NAME_RESOLVE
+  references:
+    - "https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html"
+  verified:
+    status: verified
+    source: "MySQL 8.0/8.4 mysqld --help --verbose and server system variables reference"
+    checked: "2026-12-29"

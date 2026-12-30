@@ -114,30 +114,17 @@ func (m *MemStore) ListScans(_ context.Context) ([]ScanRecord, error) {
 }
 
 // SaveFindings sanitizes every finding's evidence via Layer-2 redaction and
-// enforces status invariants before persisting.
+// enforces status invariants before persisting. The scan must already exist.
 func (m *MemStore) SaveFindings(_ context.Context, scanID string, findings []core.Finding) error {
 	if scanID == "" {
 		return fmt.Errorf("scan id is required")
 	}
-	clean := make([]core.Finding, len(findings))
-	for i, f := range findings {
-		copied := f
-		if len(f.RedactedEvidence) > 0 {
-			san := m.redactor.SanitizePreservingAllowed(f.RedactedEvidence)
-			copied.RedactedEvidence = san.Rows
-		}
-		hasEvidence := copied.Status != core.StatusPass || len(copied.RedactedEvidence) > 0 || copied.Kind == core.KindLifecycle || copied.Kind == core.KindAdvisory || copied.Kind == core.KindManual || copied.Kind == core.KindHost || copied.Reason != ""
-		st, ec, reason, label := core.EnforceInvariants(copied.Kind, copied.Status, hasEvidence, copied.ErrorClass, copied.Reason)
-		copied.Status = st
-		copied.ErrorClass = ec
-		copied.Reason = reason
-		copied.AdvisoryLabel = label
-		copied.References = append([]string(nil), f.References...)
-		copied.BenchmarkRef = append([]string(nil), f.BenchmarkRef...)
-		clean[i] = copied
-	}
+	clean := PrepareFindings(findings, m.redactor)
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	if _, exists := m.scans[scanID]; !exists {
+		return fmt.Errorf("%w: scan %q", ErrNotFound, scanID)
+	}
 	m.findings[scanID] = clean
 	return nil
 }

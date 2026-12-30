@@ -22,34 +22,34 @@ const (
 
 // Line describes support metadata for one release cycle (e.g. "8.4", "26.7", "18").
 type Line struct {
-	Cycle            string `json:"cycle"`
-	LTS              bool   `json:"lts,omitempty"`
-	Supported        *bool  `json:"supported,omitempty"`
-	ReleaseDate      string `json:"release_date,omitempty"`
-	EOLDate          string `json:"eol_date,omitempty"`
-	LatestKnownMinor string `json:"latest_known_minor,omitempty"`
+	Cycle            string `json:"cycle" yaml:"cycle"`
+	LTS              bool   `json:"lts,omitempty" yaml:"lts,omitempty"`
+	Supported        *bool  `json:"supported,omitempty" yaml:"supported,omitempty"`
+	ReleaseDate      string `json:"release_date,omitempty" yaml:"release_date,omitempty"`
+	EOLDate          string `json:"eol_date,omitempty" yaml:"eol_date,omitempty"`
+	LatestKnownMinor string `json:"latest_known_minor,omitempty" yaml:"latest_known_minor,omitempty"`
 }
 
-// Dataset mirrors data/lifecycle/*.yaml in JSON-compatible form for stdlib-only
-// M1a (YAML decoding from data/lifecycle/embed.go is wired in M1b).
+// Dataset mirrors one data/lifecycle/*.yaml file.
 type Dataset struct {
-	Engine         string   `json:"engine"`
-	Flavors        []string `json:"flavors,omitempty"`
-	AsOf           string   `json:"as_of"`
-	Source         string   `json:"source"`
-	SourceKind     string   `json:"source_kind,omitempty"`
-	StaleAfterDays int      `json:"stale_after_days,omitempty"`
-	Lines          []Line   `json:"lines"`
+	Engine            string   `json:"engine" yaml:"engine"`
+	Flavors           []string `json:"flavors,omitempty" yaml:"flavors,omitempty"`
+	AsOf              string   `json:"as_of" yaml:"as_of"`
+	Source            string   `json:"source" yaml:"source"`
+	UpstreamReference string   `json:"upstream_reference,omitempty" yaml:"upstream_reference,omitempty"`
+	SourceKind        string   `json:"source_kind,omitempty" yaml:"source_kind,omitempty"`
+	StaleAfterDays    int      `json:"stale_after_days,omitempty" yaml:"stale_after_days,omitempty"`
+	Lines             []Line   `json:"lines" yaml:"lines"`
 }
 
 // Advisory represents an upstream CVE/security advisory entry.
 type Advisory struct {
-	ID           string `json:"id"`
-	Engine       string `json:"engine"`
-	VersionRange string `json:"version_range"`
-	FixedVersion string `json:"fixed_version,omitempty"`
-	Summary      string `json:"summary"`
-	Reference    string `json:"reference"`
+	ID           string `json:"id" yaml:"id"`
+	Engine       string `json:"engine" yaml:"engine"`
+	VersionRange string `json:"version_range" yaml:"version_range"`
+	FixedVersion string `json:"fixed_version,omitempty" yaml:"fixed_version,omitempty"`
+	Summary      string `json:"summary" yaml:"summary"`
+	Reference    string `json:"reference" yaml:"reference"`
 }
 
 // Outcome is the result of a lifecycle or advisory evaluation.
