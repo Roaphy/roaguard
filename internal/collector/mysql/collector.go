@@ -15,6 +15,8 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net"
 	"os"
 	"strconv"
@@ -176,6 +178,9 @@ func (c *Collector) driverConfig(target collector.TargetSpec, port int, creds se
 	cfg.WriteTimeout = c.dialTimeout()
 	cfg.TLS = tlsCfg
 	cfg.DialFunc = dialer.DialContext
+	// Keep driver diagnostics out of stderr; deterministic errors are returned
+	// through findings instead of printed as a side effect.
+	cfg.Logger = log.New(io.Discard, "", 0)
 	// Keep the driver on the narrowest protocol surface: no multi-statements,
 	// no local file reads, no cleartext/old auth fallbacks, no plaintext TLS
 	// fallback.
