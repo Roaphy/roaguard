@@ -1,3 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 [mysqld]
 skip-name-resolve=ON
+require_secure_transport=ON
+tls_version=TLSv1.2,TLSv1.3
+default_table_encryption=ON
+binlog_encryption=ON
+innodb_redo_log_encrypt=ON
+innodb_undo_log_encrypt=ON
+local_infile=OFF
+secure_file_priv=/var/lib/mysql-files
+general_log=OFF
+log_raw=OFF
+log_error_verbosity=2
+bind-address=*
+mysqlx_bind_address=127.0.0.1

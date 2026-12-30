@@ -1,72 +1,1734 @@
 # SPDX-License-Identifier: Apache-2.0
-# Built-in MySQL / Percona Server / PXC checks.
-# All statements use metadata-only projections and require no extra privileges
-# beyond SHOW VARIABLES in grants/mysql-default.sql.
-
-- id: RG-MY-TLS-001
-  title: Require secure transport
+# Built-in MySQL 8.0/8.4, Percona Server 8.4, and PXC 8.4 Phase 1 checks.
+# All automated claims, variables, tables, and privilege names are backed by
+# docs/verification-ledger.md and data/verification/phase1.json.
+- id: RG-MY-AUTH-001
+  title: No enabled account has an empty authentication string
   engine: mysql
-  version_range: ">=8.0.0"
+  version_range: '>=8.0.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE is_empty_auth = 1 AND is_locked = 0 LIMIT 100
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: An enabled account with an empty credential can be accessed without a password.
+  remediation: Set a strong password for every enabled account or lock unused accounts.
+  evidence:
+  - account
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-002
+  title: No anonymous accounts
+  engine: mysql
+  version_range: '>=8.0.0'
   severity: high
-  domain: tls
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE user_name = '' LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT CONCAT(User, '@', Host) AS account FROM mysql.user WHERE User = '' LIMIT 100
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: Anonymous accounts allow connections without individual accountability.
+  remediation: Drop anonymous accounts and require named, authenticated users.
+  evidence:
+  - account
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-003
+  title: skip_grant_tables is OFF
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: SELECT COALESCE((SELECT VARIABLE_VALUE FROM performance_schema.global_variables WHERE LOWER(VARIABLE_NAME) = 'skip_grant_tables' LIMIT 1), 'OFF') AS skip_grant_tables
+    projection:
+    - skip_grant_tables
+  expected:
+    eq: 'OFF'
+  rationale: skip_grant_tables disables authentication and grant checking, exposing every table.
+  remediation: Remove --skip-grant-tables, restore grant tables, and restart MySQL.
+  evidence:
+  - skip_grant_tables
+  ledger_ids:
+  - MY-8.0-V-SKIP_GRANT_TABLES
+  - MY-8.4-V-SKIP_GRANT_TABLES
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-options.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-004
+  title: No account uses mysql_native_password
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account, plugin FROM roaguard_meta.v_accounts WHERE plugin = 'mysql_native_password' LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT CONCAT(User, '@', Host) AS account, plugin FROM mysql.user WHERE plugin = 'mysql_native_password' LIMIT 100
+    projection:
+    - account
+    - plugin
+  expected:
+    rows_none: true
+  rationale: mysql_native_password uses the obsolete SHA-1 based password hashing scheme.
+  remediation: Migrate accounts to caching_sha2_password and disable mysql_native_password.
+  evidence:
+  - account
+  - plugin
+  ledger_ids:
+  - MY-8.4-V-NATIVE_PASSWORD_OPTION
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-005
+  title: authentication_policy first factor is not mysql_native_password
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: authentication
   kind: config
   query:
     type: variable
     statements:
-      - id: var
-        mode: any
-        requires: []
-        sql: "SHOW VARIABLES LIKE 'require_secure_transport'"
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'authentication_policy'
     projection:
-      - Variable_name
-      - Value
-  expected:
-    eq: "ON"
-  rationale: "Unencrypted database connections can expose credentials and query data in transit."
-  remediation: "Set require_secure_transport=ON and persist it in the server configuration."
-  evidence:
     - Variable_name
     - Value
+  expected:
+    not_matches: ^mysql_native_password(,|$)
+  rationale: The authentication policy must not default new accounts to the obsolete native password plugin.
+  remediation: Set authentication_policy with caching_sha2_password or a modern first-factor plugin.
+  evidence:
+  - Variable_name
+  - Value
   ledger_ids:
-    - MY-8.0-V-REQUIRE_SECURE_TRANSPORT
-    - MY-8.4-V-REQUIRE_SECURE_TRANSPORT
+  - MY-8.0-V-AUTHENTICATION_POLICY
+  - MY-8.4-V-AUTHENTICATION_POLICY
   references:
-    - "https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html"
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
   verified:
     status: verified
-    source: "MySQL 8.0/8.4 mysqld --help --verbose and server system variables reference"
-    checked: "2026-12-29"
-
-- id: RG-MY-NET-002
-  title: Enable skip_name_resolve
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-006
+  title: MySQL 8.0 default authentication plugin is caching_sha2_password
   engine: mysql
-  version_range: ">=8.0.0"
+  version_range: '>=8.0.0 <8.4.0'
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'default_authentication_plugin'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: caching_sha2_password
+  rationale: MySQL 8.0 should create new accounts with the modern caching_sha2_password plugin.
+  remediation: Set default_authentication_plugin=caching_sha2_password, or upgrade to MySQL 8.4 where the option is replaced.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-DEFAULT_AUTH_PLUGIN
+  - MY-8.4-V-DEFAULT_AUTH_PLUGIN_REMOVED
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-007
+  title: Password validation component enforces a strong policy
+  engine: mysql
+  version_range: '>=8.4.0 <9.0.0'
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT policy, min_length FROM (\n  SELECT\n    COALESCE(MAX(CASE WHEN VARIABLE_NAME = 'validate_password.policy' THEN VARIABLE_VALUE END), 'MISSING') AS policy,\n    COALESCE(MAX(CASE WHEN VARIABLE_NAME = 'validate_password.length' THEN VARIABLE_VALUE END), '0') AS min_length\n  FROM performance_schema.global_variables\n  WHERE VARIABLE_NAME IN ('validate_password.policy', 'validate_password.length')\n) AS v\nWHERE policy NOT IN ('MEDIUM', 'STRONG') OR CAST(min_length AS UNSIGNED) < 12"
+    projection:
+    - policy
+    - min_length
+  expected:
+    rows_none: true
+  rationale: Weak passwords remain a primary breach vector unless password validation is enforced.
+  remediation: Install component_validate_password, set policy to MEDIUM or STRONG, and set length to at least 12.
+  evidence:
+  - policy
+  - min_length
+  ledger_ids:
+  - MY-8.4-V-VALIDATE_PASSWORD_COMPONENT
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/validate-password-options-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/validate-password-installation.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUTH-008
+  title: Brute-force throttling is active
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: low
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: "SELECT account FROM roaguard_meta.v_accounts\nWHERE is_locked = 0 AND has_password_locking = 0\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.PLUGINS\n    WHERE PLUGIN_NAME = 'CONNECTION_CONTROL' AND PLUGIN_STATUS = 'ACTIVE'\n  )\nLIMIT 100"
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: "SELECT CONCAT(User, '@', Host) AS account FROM mysql.user\nWHERE account_locked = 'N'\n  AND (User_attributes IS NULL OR NOT JSON_CONTAINS_PATH(User_attributes, 'one', '$.Password_locking'))\n  AND NOT EXISTS (\n    SELECT 1 FROM information_schema.PLUGINS\n    WHERE PLUGIN_NAME = 'CONNECTION_CONTROL' AND PLUGIN_STATUS = 'ACTIVE'\n  )\nLIMIT 100"
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: Online password guessing succeeds faster without account lockout or connection throttling.
+  remediation: Enable the connection_control plugin or configure FAILED_LOGIN_ATTEMPTS and PASSWORD_LOCK_TIME on accounts.
+  evidence:
+  - account
+  ledger_ids:
+  - MY-8.0-PLUGIN-CONNECTION_CONTROL
+  - MY-8.4-PLUGIN-CONNECTION_CONTROL
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/connection-control.html
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ACCT-001
+  title: Admin names are restricted to local hosts
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: accounts
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE user_name = 'root' AND host_name NOT IN ('localhost', '127.0.0.1', '::1') LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT CONCAT(User, '@', Host) AS account FROM mysql.user WHERE User = 'root' AND Host NOT IN ('localhost', '127.0.0.1', '::1') LIMIT 100
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: A root account reachable from remote hosts increases exposure to credential attacks.
+  remediation: Restrict the root account to localhost and use named least-privilege accounts for remote administration.
+  evidence:
+  - account
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ACCT-002
+  title: Wildcard-host accounts are limited to the accepted list
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: accounts
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT COALESCE(GROUP_CONCAT(account ORDER BY account SEPARATOR ','), '') AS wildcard_accounts FROM roaguard_meta.v_accounts WHERE host_name = '%'
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT COALESCE(GROUP_CONCAT(CONCAT(User, '@', Host) ORDER BY User, Host SEPARATOR ','), '') AS wildcard_accounts FROM mysql.user WHERE Host = '%'
+    projection:
+    - wildcard_accounts
+  expected:
+    subset_of: ${params.allowed_wildcard_accounts}
+  rationale: Accounts with host '%' can connect from any network address.
+  remediation: Replace host '%' with specific host names or CIDRs, or explicitly accept accounts in params.allowed_wildcard_accounts.
+  evidence:
+  - wildcard_accounts
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_wildcard_accounts: []
+- id: RG-MY-ACCT-003
+  title: No leftover test schema grants exist
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: low
+  domain: accounts
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_schema_grants
+      sql: SELECT account, schema_name FROM roaguard_meta.v_schema_grants WHERE schema_name = 'test' LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mysql.db
+      sql: SELECT CONCAT(User, '@', Host) AS account, Db AS schema_name FROM mysql.db WHERE Db = 'test' LIMIT 100
+    projection:
+    - account
+    - schema_name
+  expected:
+    rows_none: true
+  rationale: Sample test schemas can expose experimental data or weak grants.
+  remediation: Drop the test schema and remove grants that reference it.
+  evidence:
+  - account
+  - schema_name
+  ledger_ids:
+  - MY-8.0-T-DB
+  - MY-8.4-T-DB
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-PRIV-001
+  title: SUPER is held only by allowlisted accounts
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT COALESCE(GROUP_CONCAT(DISTINCT account ORDER BY account SEPARATOR ','), '') AS privileged_accounts FROM roaguard_meta.v_accounts WHERE has_super = 1 AND is_locked = 0
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(User, '@', Host) ORDER BY CONCAT(User, '@', Host) SEPARATOR ','), '') AS privileged_accounts FROM mysql.user WHERE Super_priv = 'Y' AND account_locked = 'N'
+    projection:
+    - privileged_accounts
+  expected:
+    subset_of: ${params.allowed_super_accounts}
+  rationale: SUPER bypasses many server controls including read-only mode and replication restrictions.
+  remediation: Revoke SUPER from unnecessary accounts and keep it limited to allowlisted administrators.
+  evidence:
+  - privileged_accounts
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_super_accounts:
+    - root@localhost
+- id: RG-MY-PRIV-002
+  title: FILE is held only by allowlisted accounts
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT COALESCE(GROUP_CONCAT(DISTINCT account ORDER BY account SEPARATOR ','), '') AS privileged_accounts FROM roaguard_meta.v_accounts WHERE has_file = 1 AND is_locked = 0
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(User, '@', Host) ORDER BY CONCAT(User, '@', Host) SEPARATOR ','), '') AS privileged_accounts FROM mysql.user WHERE File_priv = 'Y' AND account_locked = 'N'
+    projection:
+    - privileged_accounts
+  expected:
+    subset_of: ${params.allowed_file_accounts}
+  rationale: FILE lets an account read and write server files, including sensitive OS data.
+  remediation: Revoke FILE from non-allowlisted accounts and restrict it to controlled administrative accounts.
+  evidence:
+  - privileged_accounts
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_file_accounts:
+    - root@localhost
+- id: RG-MY-PRIV-003
+  title: Administrative and grant privileges are restricted
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: "SELECT COALESCE(GROUP_CONCAT(DISTINCT account ORDER BY account SEPARATOR ','), '') AS privileged_accounts\nFROM roaguard_meta.v_accounts\nWHERE (has_grant_option = 1 OR has_create_user = 1 OR has_shutdown = 1 OR has_process = 1 OR has_reload = 1)\n  AND is_locked = 0"
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: "SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(User, '@', Host) ORDER BY CONCAT(User, '@', Host) SEPARATOR ','), '') AS privileged_accounts\nFROM mysql.user\nWHERE (Grant_priv = 'Y' OR Create_user_priv = 'Y' OR Shutdown_priv = 'Y' OR Process_priv = 'Y' OR Reload_priv = 'Y')\n  AND account_locked = 'N'"
+    projection:
+    - privileged_accounts
+  expected:
+    subset_of: ${params.allowed_administrative_accounts}
+  rationale: Grant option, user creation, shutdown, process, and reload privileges broaden compromise impact.
+  remediation: Revoke these privileges from non-allowlisted accounts and separate administrative roles.
+  evidence:
+  - privileged_accounts
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_administrative_accounts:
+    - root@localhost
+- id: RG-MY-PRIV-004
+  title: High-impact dynamic privileges are restricted
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_global_grants
+      sql: "SELECT COALESCE(GROUP_CONCAT(DISTINCT g.account ORDER BY g.account SEPARATOR ','), '') AS privileged_accounts\nFROM roaguard_meta.v_global_grants g\nJOIN roaguard_meta.v_accounts a ON a.account = g.account\nWHERE g.privilege_name IN ('SET_USER_ID', 'SET_ANY_DEFINER', 'ALLOW_NONEXISTENT_DEFINER')\n  AND a.is_locked = 0"
+    - id: default
+      mode: any
+      requires:
+      - mysql.global_grants
+      sql: "SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(g.USER, '@', g.HOST) ORDER BY CONCAT(g.USER, '@', g.HOST) SEPARATOR ','), '') AS privileged_accounts\nFROM mysql.global_grants g\nJOIN mysql.user u ON u.User = g.USER AND u.Host = g.HOST\nWHERE g.PRIV IN ('SET_USER_ID', 'SET_ANY_DEFINER', 'ALLOW_NONEXISTENT_DEFINER')\n  AND u.account_locked = 'N'"
+    projection:
+    - privileged_accounts
+  expected:
+    subset_of: ${params.allowed_dynamic_privilege_accounts}
+  rationale: Definer-changing dynamic privileges can be abused to escalate through stored objects.
+  remediation: Revoke definer-changing dynamic privileges from non-allowlisted accounts.
+  evidence:
+  - privileged_accounts
+  ledger_ids:
+  - MY-8.0-PRIV-DYNAMIC
+  - MY-8.0-PRIV-SET_USER_ID
+  - MY-8.4-PRIV-DEFINER_REPLACEMENT
+  - MY-8.0-T-GLOBAL_GRANTS
+  - MY-8.4-T-GLOBAL_GRANTS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/privileges-provided.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_dynamic_privilege_accounts:
+    - root@localhost
+- id: RG-MY-PRIV-005
+  title: No non-system account holds schema grants on system schemas
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_schema_grants
+      sql: 'SELECT account, schema_name
+
+        FROM roaguard_meta.v_schema_grants
+
+        WHERE schema_name IN (''mysql'', ''performance_schema'', ''sys'') AND user_name NOT LIKE ''mysql.%''
+
+        LIMIT 100'
+    - id: default
+      mode: any
+      requires:
+      - mysql.db
+      sql: 'SELECT CONCAT(User, ''@'', Host) AS account, Db AS schema_name
+
+        FROM mysql.db
+
+        WHERE Db IN (''mysql'', ''performance_schema'', ''sys'') AND User NOT LIKE ''mysql.%''
+
+        LIMIT 100'
+    projection:
+    - account
+    - schema_name
+  expected:
+    rows_none: true
+  rationale: Schema-wide grants on system schemas expose credential tables and server internals.
+  remediation: Revoke system-schema grants from non-system accounts and use narrow metadata grants.
+  evidence:
+  - account
+  - schema_name
+  ledger_ids:
+  - MY-8.0-T-DB
+  - MY-8.4-T-DB
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-PRIV-006
+  title: local_infile is OFF
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'local_infile'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'OFF'
+  rationale: local_infile allows clients to ask the server to read local client files.
+  remediation: Set local_infile=OFF and remove the option from server configuration.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-LOCAL_INFILE
+  - MY-8.4-V-LOCAL_INFILE
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-PRIV-007
+  title: secure_file_priv is not empty
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'secure_file_priv'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    ne: ''
+  rationale: An empty secure_file_priv lets file import and export functions access any server path.
+  remediation: Set secure_file_priv to a dedicated directory or NULL where file operations are not needed.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-SECURE_FILE_PRIV
+  - MY-8.4-V-SECURE_FILE_PRIV
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-NET-001
+  title: bind_address is not wildcard unless allowlisted
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'bind_address'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    in: ${params.allowed_bind_addresses}
+  rationale: A wildcard listening address exposes MySQL on every network interface.
+  remediation: Bind MySQL to loopback or specific management addresses, or explicitly allow an address in params.allowed_bind_addresses.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-BIND_ADDRESS
+  - MY-8.4-V-BIND_ADDRESS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_bind_addresses:
+    - 127.0.0.1
+    - localhost
+    - ::1
+- id: RG-MY-NET-002
+  title: skip_name_resolve is ON
+  engine: mysql
+  version_range: '>=8.0.0'
   severity: low
   domain: network
   kind: config
   query:
     type: variable
     statements:
-      - id: var
-        mode: any
-        requires: []
-        sql: "SHOW VARIABLES LIKE 'skip_name_resolve'"
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'skip_name_resolve'
     projection:
-      - Variable_name
-      - Value
-  expected:
-    eq: "ON"
-  rationale: "Reverse DNS lookups can be abused for host-name based account spoofing and add connection latency."
-  remediation: "Set skip_name_resolve=ON and use IP-based account hosts in the server configuration."
-  evidence:
     - Variable_name
     - Value
+  expected:
+    eq: 'ON'
+  rationale: Reverse DNS lookups can be abused for host-name based account spoofing and add connection latency.
+  remediation: Set skip_name_resolve=ON and use IP-based account hosts in the server configuration.
+  evidence:
+  - Variable_name
+  - Value
   ledger_ids:
-    - MY-8.0-V-SKIP_NAME_RESOLVE
-    - MY-8.4-V-SKIP_NAME_RESOLVE
+  - MY-8.0-V-SKIP_NAME_RESOLVE
+  - MY-8.4-V-SKIP_NAME_RESOLVE
   references:
-    - "https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html"
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
   verified:
     status: verified
-    source: "MySQL 8.0/8.4 mysqld --help --verbose and server system variables reference"
-    checked: "2026-12-29"
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-NET-003
+  title: X Plugin bind address is not wildcard when active
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT VARIABLE_VALUE AS mysqlx_bind_address\nFROM performance_schema.global_variables\nWHERE VARIABLE_NAME = 'mysqlx_bind_address'\n  AND VARIABLE_VALUE IN ('*', '0.0.0.0', '::')\n  AND EXISTS (\n    SELECT 1 FROM information_schema.PLUGINS\n    WHERE PLUGIN_NAME = 'mysqlx' AND PLUGIN_STATUS = 'ACTIVE'\n  )\nLIMIT 1"
+    projection:
+    - mysqlx_bind_address
+  expected:
+    rows_none: true
+  rationale: An active X Plugin listening on a wildcard address exposes an additional database protocol.
+  remediation: Set mysqlx_bind_address to loopback or a tightly controlled management address.
+  evidence:
+  - mysqlx_bind_address
+  ledger_ids:
+  - MY-8.0-V-MYSQLX_BIND_ADDRESS
+  - MY-8.4-V-MYSQLX_BIND_ADDRESS
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/x-plugin-options-system-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/information-schema-plugins-table.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-TLS-001
+  title: Require secure transport
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'require_secure_transport'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Unencrypted database connections can expose credentials and query data in transit.
+  remediation: Set require_secure_transport=ON and persist it in the server configuration.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-REQUIRE_SECURE_TRANSPORT
+  - MY-8.4-V-REQUIRE_SECURE_TRANSPORT
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-TLS-002
+  title: tls_version allows only TLS 1.2 and TLS 1.3
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'tls_version'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    subset_of: ${params.allowed_tls_versions}
+  rationale: Ancient TLS protocol versions have known cryptographic weaknesses.
+  remediation: Set tls_version=TLSv1.2,TLSv1.3 and remove legacy protocol versions.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-TLS_VERSION
+  - MY-8.4-V-TLS_VERSION
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_tls_versions:
+    - TLSv1.2
+    - TLSv1.3
+- id: RG-MY-TLS-003
+  title: TLS cipher configuration excludes weak algorithms
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT VARIABLE_NAME AS setting, VARIABLE_VALUE AS value\nFROM performance_schema.global_variables\nWHERE VARIABLE_NAME IN ('ssl_cipher', 'tls_ciphersuites')\n  AND VARIABLE_VALUE <> ''\n  AND LOWER(VARIABLE_VALUE) REGEXP 'null|export|rc4|des|md5|-sha($|:)|ccm_8'\nLIMIT 10"
+    projection:
+    - setting
+    - value
+  expected:
+    rows_none: true
+  rationale: NULL, EXPORT, RC4, DES, MD5, SHA-1, and CCM_8 cipher suites are weak or cryptographically broken.
+  remediation: Replace weak cipher suites with modern TLS 1.2 and TLS 1.3 cipher configurations.
+  evidence:
+  - setting
+  - value
+  ledger_ids:
+  - MY-8.0-V-SSL_CIPHER
+  - MY-8.4-V-SSL_CIPHER
+  - MY-8.0-V-TLS_CIPHERSUITES
+  - MY-8.4-V-TLS_CIPHERSUITES
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-TLS-004
+  title: Server certificate expires within the configured safety margin
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT COALESCE(\n  MAX(TIMESTAMPDIFF(DAY, UTC_TIMESTAMP(), STR_TO_DATE(REPLACE(VARIABLE_VALUE, '  ', ' '), '%b %d %H:%i:%s %Y GMT'))),\n  -1) AS days_until_expiry\nFROM performance_schema.global_status\nWHERE VARIABLE_NAME = 'Ssl_server_not_after'"
+    projection:
+    - days_until_expiry
+  expected:
+    gte: ${params.min_cert_valid_days}
+  rationale: An expired server certificate breaks TLS validation and forces insecure operational workarounds.
+  remediation: Renew the server certificate before expiry and automate rotation.
+  evidence:
+  - days_until_expiry
+  ledger_ids:
+  - MY-8.0-S-SSL_SERVER_NOT_AFTER
+  - MY-8.4-S-SSL_SERVER_NOT_AFTER
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-status-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    min_cert_valid_days: 30
+- id: RG-MY-TLS-005
+  title: Remote-reachable accounts require TLS
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: 'SELECT account, host_name
+
+        FROM roaguard_meta.v_accounts
+
+        WHERE host_name NOT IN (''localhost'', ''127.0.0.1'', ''::1'') AND no_tls_required = 1
+
+        LIMIT 100'
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: 'SELECT CONCAT(User, ''@'', Host) AS account, Host AS host_name
+
+        FROM mysql.user
+
+        WHERE Host NOT IN (''localhost'', ''127.0.0.1'', ''::1'') AND ssl_type = ''''
+
+        LIMIT 100'
+    projection:
+    - account
+    - host_name
+  expected:
+    rows_none: true
+  rationale: Accounts reachable from remote hosts can connect without TLS unless REQUIRE SSL is set.
+  remediation: Add REQUIRE SSL or REQUIRE X509 to remote-reachable accounts.
+  evidence:
+  - account
+  - host_name
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  - MY-8.0-SQL-REQUIRE_SSL
+  - MY-8.4-SQL-REQUIRE_SSL
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/create-user.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-TLS-006
+  title: Scan session negotiated TLS
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: info
+  domain: tls
+  kind: config
+  query:
+    type: status
+    statements:
+    - id: status
+      mode: any
+      requires: []
+      sql: SHOW SESSION STATUS LIKE 'Ssl_cipher'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    ne: ''
+  rationale: An encrypted scan session confirms the client negotiated TLS with the server.
+  remediation: Enable TLS on the server and configure the target to negotiate TLS.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-S-SSL_CIPHER
+  - MY-8.4-S-SSL_CIPHER
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-status-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/encrypted-connection-protocols-ciphers.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ENC-001
+  title: default_table_encryption is ON
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: encryption
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'default_table_encryption'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: New tables are not encrypted at rest unless table encryption is enabled by default.
+  remediation: Set default_table_encryption=ON and provision a keyring for encrypted tablespaces.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-DEFAULT_TABLE_ENCRYPTION
+  - MY-8.4-V-DEFAULT_TABLE_ENCRYPTION
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/keyring-component-installation.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ENC-002
+  title: Keyring component or plugin is active
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: encryption
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT CASE\n  WHEN EXISTS (\n    SELECT 1 FROM performance_schema.keyring_component_status\n    WHERE STATUS_KEY = 'Component_status' AND STATUS_VALUE = 'Active'\n  ) OR EXISTS (\n    SELECT 1 FROM information_schema.PLUGINS\n    WHERE PLUGIN_NAME LIKE 'keyring%' AND PLUGIN_STATUS = 'ACTIVE'\n  ) THEN 'Active' ELSE 'none' END AS keyring_status"
+    projection:
+    - keyring_status
+  expected:
+    eq: Active
+  rationale: At-rest encryption requires an active keyring component or plugin to manage keys.
+  remediation: Enable component_keyring_file or a supported keyring plugin before enabling encrypted storage.
+  evidence:
+  - keyring_status
+  ledger_ids:
+  - PS-8.4-V-KEYRING_COMPONENTS
+  - MY-8.4-T-COMPONENT
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/keyring-component-installation.html
+  - https://docs.percona.com/percona-server/8.4/keyring-components-plugins-overview.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ENC-003
+  title: binlog_encryption is ON when log_bin is ON
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: encryption
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT 'binlog_encryption' AS setting, e.VARIABLE_VALUE AS value\nFROM performance_schema.global_variables e\nJOIN performance_schema.global_variables l ON l.VARIABLE_NAME = 'log_bin'\nWHERE e.VARIABLE_NAME = 'binlog_encryption'\n  AND LOWER(l.VARIABLE_VALUE) IN ('on', '1', 'true')\n  AND LOWER(e.VARIABLE_VALUE) IN ('off', '0', 'false')\nLIMIT 1"
+    projection:
+    - setting
+    - value
+  expected:
+    rows_none: true
+  rationale: Unencrypted binary logs expose replicated data and credentials at rest.
+  remediation: Enable a keyring and set binlog_encryption=ON when binary logging is enabled.
+  evidence:
+  - setting
+  - value
+  ledger_ids:
+  - MY-8.0-V-BINLOG_ENCRYPTION
+  - MY-8.4-V-BINLOG_ENCRYPTION
+  - MY-8.0-V-LOG_BIN
+  - MY-8.4-V-LOG_BIN
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/replication-options-binary-log.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-ENC-004
+  title: InnoDB redo and undo logs are encrypted
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: encryption
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: "SELECT VARIABLE_NAME AS setting, VARIABLE_VALUE AS value\nFROM performance_schema.global_variables\nWHERE VARIABLE_NAME IN ('innodb_redo_log_encrypt', 'innodb_undo_log_encrypt')\n  AND LOWER(VARIABLE_VALUE) NOT IN ('on', '1', 'true')\nLIMIT 2"
+    projection:
+    - setting
+    - value
+  expected:
+    rows_none: true
+  rationale: Unencrypted redo and undo logs can expose transaction data on disk.
+  remediation: Enable a keyring and set innodb_redo_log_encrypt=ON and innodb_undo_log_encrypt=ON.
+  evidence:
+  - setting
+  - value
+  ledger_ids:
+  - MY-8.0-V-REDO_LOG_ENCRYPT
+  - MY-8.4-V-REDO_LOG_ENCRYPT
+  - MY-8.0-V-UNDO_LOG_ENCRYPT
+  - MY-8.4-V-UNDO_LOG_ENCRYPT
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/innodb-parameters.html
+  - https://dev.mysql.com/doc/refman/8.4/en/keyring-component-installation.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUD-001
+  title: Audit component or plugin is active
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: default
+      mode: any
+      requires:
+      - mysql.component
+      sql: "SELECT (\n  (SELECT COUNT(*) FROM mysql.component WHERE LOWER(component_urn) LIKE '%audit%') +\n  (SELECT COUNT(*) FROM information_schema.PLUGINS\n   WHERE PLUGIN_NAME IN ('audit_log', 'audit_log_filter') AND PLUGIN_STATUS = 'ACTIVE')\n) AS active_audit_mechanisms"
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_components
+      sql: "SELECT (\n  (SELECT COUNT(*) FROM roaguard_meta.v_components WHERE LOWER(component_urn) LIKE '%audit%') +\n  (SELECT COUNT(*) FROM information_schema.PLUGINS\n   WHERE PLUGIN_NAME IN ('audit_log', 'audit_log_filter') AND PLUGIN_STATUS = 'ACTIVE')\n) AS active_audit_mechanisms"
+    projection:
+    - active_audit_mechanisms
+  expected:
+    gte: 1
+  rationale: Without an audit mechanism, privileged actions and authentication events leave no trail.
+  remediation: Install and enable component_audit_log_filter or a supported audit plugin.
+  evidence:
+  - active_audit_mechanisms
+  ledger_ids:
+  - PS-8.4-V-AUDIT_LOG_FILTER
+  - MY-8.0-T-IS_PLUGINS
+  - MY-8.4-T-IS_PLUGINS
+  - MY-8.0-T-COMPONENT
+  - MY-8.4-T-COMPONENT
+  references:
+  - https://docs.percona.com/percona-server/8.4/install-audit-log-filter.html
+  - https://dev.mysql.com/doc/refman/8.4/en/information-schema-plugins-table.html
+  verified:
+    status: verified
+    source: Percona Server 8.4 documentation and Phase 1 verification ledger
+    checked: '2026-12-30'
+  flavors:
+  - percona
+  - pxc
+- id: RG-MY-AUD-002
+  title: general_log is OFF
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'general_log'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'OFF'
+  rationale: The general log records every statement, including credentials, in plaintext files.
+  remediation: Set general_log=OFF and use targeted audit logging where required.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-GENERAL_LOG
+  - MY-8.4-V-GENERAL_LOG
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUD-003
+  title: log_raw is OFF
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'log_raw'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'OFF'
+  rationale: log_raw disables password redaction in log output.
+  remediation: Set log_raw=OFF and keep credential redaction enabled.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-LOG_RAW
+  - MY-8.4-V-LOG_RAW
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-AUD-004
+  title: log_error_verbosity is at least 2
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: low
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'log_error_verbosity'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    gte: ${params.min_log_error_verbosity}
+  rationale: Low error log verbosity hides warnings and startup problems relevant to security review.
+  remediation: Set log_error_verbosity=2 or higher.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-LOG_ERROR_VERBOSITY
+  - MY-8.4-V-LOG_ERROR_VERBOSITY
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    min_log_error_verbosity: 2
+- id: RG-MY-LIFE-001
+  title: Release line is within vendor support
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported release lines no longer receive security fixes from the vendor.
+  remediation: Upgrade to a supported MySQL or Percona release line.
+  ledger_ids:
+  - LIFE-MYSQL-8.0
+  - LIFE-MYSQL-8.4
+  - LIFE-PERCONA-MATCHES-UPSTREAM
+  references:
+  - https://endoflife.date/mysql
+  - https://www.percona.com/services/policies/percona-software-support-lifecycle
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-LIFE-002
+  title: Latest known minor version for the release line
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: low
+  domain: lifecycle
+  kind: advisory
+  advisory_label: unverified against OS/distro backports
+  fail_on_match: false
+  expected:
+    latest_minor: true
+  rationale: Staying current with the latest minor release picks up accumulated bug and security fixes.
+  remediation: Review the latest minor release notes and schedule an upgrade.
+  ledger_ids:
+  - LIFE-MYSQL-8.4
+  references:
+  - https://endoflife.date/mysql
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-LIFE-003
+  title: Upstream MySQL advisories
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: info
+  domain: lifecycle
+  kind: advisory
+  advisory_label: unverified against OS/distro backports
+  fail_on_match: false
+  expected:
+    advisory: true
+  rationale: Upstream advisories highlight fixed vulnerabilities without assuming OS or distro backports.
+  remediation: Verify installed OS and distro package changelogs against the relevant Oracle advisories.
+  references:
+  - https://www.oracle.com/security-alerts/
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'
+- id: RG-MY-REPL-001
+  title: Replica channels enforce TLS
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: high
+  domain: replication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires:
+      - performance_schema.replication_connection_configuration
+      sql: SELECT SSL_ALLOWED FROM performance_schema.replication_connection_configuration WHERE SSL_ALLOWED <> 'YES' LIMIT 100
+    projection:
+    - SSL_ALLOWED
+  expected:
+    rows_none: true
+  rationale: Replication traffic that permits plaintext exposes credentials and data between servers.
+  remediation: Configure replica channels with SOURCE_SSL=1 and require TLS on the source.
+  evidence:
+  - SSL_ALLOWED
+  ledger_ids:
+  - MY-8.0-T-REPL_SSL_ALLOWED
+  - MY-8.4-T-REPL_SSL_ALLOWED
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/performance-schema-replication-connection-configuration-table.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-REPL-002
+  title: Replication accounts do not use wildcard hosts and require TLS
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: replication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: 'SELECT COALESCE(GROUP_CONCAT(DISTINCT account ORDER BY account SEPARATOR '',''), '''') AS violating_replication_accounts
+
+        FROM roaguard_meta.v_accounts
+
+        WHERE has_repl_slave = 1 AND (host_name = ''%'' OR no_tls_required = 1)'
+    - id: default
+      mode: any
+      requires:
+      - mysql.user
+      sql: 'SELECT COALESCE(GROUP_CONCAT(DISTINCT CONCAT(User, ''@'', Host) ORDER BY CONCAT(User, ''@'', Host) SEPARATOR '',''), '''') AS violating_replication_accounts
+
+        FROM mysql.user
+
+        WHERE Repl_slave_priv = ''Y'' AND (Host = ''%'' OR ssl_type = '''')'
+    projection:
+    - violating_replication_accounts
+  expected:
+    subset_of: ${params.allowed_replication_accounts}
+  rationale: Wildcard replication accounts without TLS allow credential interception or unauthorized replica access.
+  remediation: Use a specific replication source host and REQUIRE SSL on replication accounts.
+  evidence:
+  - violating_replication_accounts
+  ledger_ids:
+  - MY-8.0-T-USER_COLUMNS
+  - MY-8.4-T-USER_COLUMNS
+  - MY-8.0-SQL-REQUIRE_SSL
+  - MY-8.4-SQL-REQUIRE_SSL
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/grant-tables.html
+  - https://dev.mysql.com/doc/refman/8.4/en/create-user.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+  params:
+    allowed_replication_accounts:
+    - root@localhost
+- id: RG-MY-REPL-003
+  title: Read-only replicas enable super_read_only
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: replication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires: []
+      sql: SELECT CASE WHEN @@read_only = 0 OR @@super_read_only = 1 THEN 'ok' ELSE 'violation' END AS replica_read_only_state
+    projection:
+    - replica_read_only_state
+  expected:
+    eq: ok
+  rationale: A read-only replica without super_read_only still accepts writes from accounts with SUPER.
+  remediation: Set super_read_only=ON on all replicas.
+  evidence:
+  - replica_read_only_state
+  ledger_ids:
+  - MY-8.0-V-SUPER_READ_ONLY
+  - MY-8.4-V-SUPER_READ_ONLY
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/server-system-variables.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-PXC-001
+  title: PXC cluster traffic encryption is ON
+  engine: mysql
+  version_range: '>=8.4.0 <9.0.0'
+  severity: high
+  domain: cluster
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'pxc_encrypt_cluster_traffic'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Unencrypted Galera replication exposes writes and credentials between cluster nodes.
+  remediation: Keep pxc_encrypt_cluster_traffic=ON and configure a shared cluster TLS certificate.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - PXC-8.4-V-ENCRYPT_TRAFFIC
+  - PXC-8.4-V-ENCRYPT_TRAFFIC_STATIC
+  references:
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/encrypt-traffic.html
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/wsrep-system-index.html
+  verified:
+    status: verified
+    source: Percona XtraDB Cluster 8.4 documentation and Phase 1 verification ledger
+    checked: '2026-12-30'
+  flavors:
+  - pxc
+- id: RG-MY-PXC-002
+  title: PXC strict mode is ENFORCING
+  engine: mysql
+  version_range: '>=8.4.0 <9.0.0'
+  severity: medium
+  domain: cluster
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'pxc_strict_mode'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: ENFORCING
+  rationale: PERMISSIVE and DISABLED strict modes allow configurations that break cluster safety guarantees.
+  remediation: Set pxc_strict_mode=ENFORCING and restart the cluster in a maintenance window.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - PXC-8.4-V-STRICT_MODE_VALUES
+  - PXC-8.4-V-STRICT_MODE_DEFAULT
+  references:
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/strict-mode.html
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/wsrep-system-index.html
+  verified:
+    status: verified
+    source: Percona XtraDB Cluster 8.4 documentation and Phase 1 verification ledger
+    checked: '2026-12-30'
+  flavors:
+  - pxc
+- id: RG-MY-PXC-003
+  title: Galera socket SSL is enabled
+  engine: mysql
+  flavors:
+  - pxc
+  version_range: '>=8.4.0 <9.0.0'
+  severity: high
+  domain: cluster
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'wsrep_provider_options'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    extract:
+      format: semicolon
+      key: socket.ssl
+      in:
+      - 'yes'
+      - 'on'
+      - 'true'
+      - '1'
+  rationale: Galera socket SSL encrypts replication, IST, and SST traffic between cluster nodes.
+  remediation: Enable socket.ssl with shared certificates or keep pxc_encrypt_cluster_traffic=ON.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - PXC-8.4-V-WSREP_PROVIDER_OPTIONS_SSL
+  - PXC-8.4-V-ENCRYPT_TRAFFIC
+  references:
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/encrypt-traffic.html
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/wsrep-provider-index.html
+  verified:
+    status: verified
+    source: Percona XtraDB Cluster 8.4 documentation and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-PXC-004
+  title: Galera ports are restricted to cluster peers
+  engine: mysql
+  flavors:
+  - pxc
+  version_range: '>=8.4.0 <9.0.0'
+  severity: high
+  domain: cluster
+  kind: manual
+  expected:
+    manual: true
+  rationale: Galera ports 4567, 4568, and 4444 accept replication, IST, and SST traffic and must not be open to untrusted networks.
+  remediation: Firewall Galera ports so only cluster peer addresses can reach them, or keep them on a private cluster network.
+  manual_guidance: Review the host firewall and container or cloud network policy. Confirm TCP 4567, 4568, and 4444 accept traffic only from cluster peers and never from untrusted networks.
+  ledger_ids:
+  - PXC-8.4-NET-GALERA_PORTS
+  references:
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/secure-network.html
+  - https://docs.percona.com/percona-xtradb-cluster/8.4/wsrep-system-index.html
+  verified:
+    status: verified
+    source: Percona XtraDB Cluster 8.4 documentation and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-BKP-001
+  title: Binary logging is enabled for point-in-time recovery
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: low
+  domain: backups
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'log_bin'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Point-in-time recovery requires binary logging to be enabled.
+  remediation: Set log_bin=ON and protect binary logs with encryption and access controls.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MY-8.0-V-LOG_BIN
+  - MY-8.4-V-LOG_BIN
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/replication-options-binary-log.html
+  - https://dev.mysql.com/doc/refman/8.4/en/backup-and-recovery.html
+  verified:
+    status: verified
+    source: MySQL 8.0/8.4 source and Phase 1 verification ledger
+    checked: '2026-12-30'
+- id: RG-MY-BKP-002
+  title: Backups are encrypted, off-host, and restore-tested
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: backups
+  kind: manual
+  expected:
+    manual: true
+  rationale: Unencrypted or unverified backups can leak data or fail during recovery.
+  remediation: Encrypt backups, store copies off-host, and regularly test restore procedures.
+  manual_guidance: Confirm backups are encrypted at rest and in transit, stored off-host, access-controlled, and restored successfully in a recent test.
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/backup-and-recovery.html
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'
+- id: RG-MY-HOST-001
+  title: MySQL data directory ownership and permissions are restricted
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: Host-level file ownership and service isolation protect database data outside SQL controls.
+  remediation: Restrict data directory ownership to the mysql service user and mode to 0750 or tighter.
+  manual_guidance: Review the data directory path and permissions on the database host. Confirm the mysql process user owns it and group or world permissions do not expose data files.
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/data-directory.html
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'
+- id: RG-MY-HOST-002
+  title: MySQL configuration files are writable only by administrators
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: Host-level file ownership and service isolation protect database data outside SQL controls.
+  remediation: Set option files owner root, group mysql (or root), and mode 0640 or tighter.
+  manual_guidance: Review my.cnf and included option files on the database host. Confirm only root or the database administrator can modify them.
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/option-files.html
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'
+- id: RG-MY-HOST-003
+  title: MySQL TLS and keyring files are access-controlled
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: Host-level file ownership and service isolation protect database data outside SQL controls.
+  remediation: Restrict private key and keyring files to owner mysql and mode 0600 or equivalent ACLs.
+  manual_guidance: Review TLS certificate, private key, and keyring files on the database host. Confirm private keys and keyring files are readable only by the database service user and administrators.
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/security-guidelines.html
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'
+- id: RG-MY-HOST-004
+  title: MySQL runs under a dedicated non-root service user
+  engine: mysql
+  version_range: '>=8.0.0'
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: Host-level file ownership and service isolation protect database data outside SQL controls.
+  remediation: Run mysqld as a dedicated mysql service user without root or broad host privileges.
+  manual_guidance: Review the operating-system user that runs mysqld. Confirm it is a dedicated non-root account with no interactive login or extra privileges.
+  references:
+  - https://dev.mysql.com/doc/refman/8.4/en/security-guidelines.html
+  verified:
+    status: verified
+    source: Phase 1 manual review procedure (not automated)
+    checked: '2026-12-30'

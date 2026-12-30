@@ -2,10 +2,175 @@ schema_version: 1
 targets:
   - name: mysql-hardened
     engine: mysql
+    flavor: mysql
     host: 127.0.0.1
     port: 13306
+    mode: default
     tls:
       insecure_skip_verify: true
     auth:
       username: roaguard_scan
       password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: mysql-hardened-full
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13306
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: percona-hardened
+    engine: mysql
+    flavor: percona
+    host: 127.0.0.1
+    port: 13308
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: percona-hardened-full
+    engine: mysql
+    flavor: percona
+    host: 127.0.0.1
+    port: 13308
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: pxc-hardened
+    engine: mysql
+    flavor: pxc
+    host: 127.0.0.1
+    port: 13310
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: pxc-hardened-full
+    engine: mysql
+    flavor: pxc
+    host: 127.0.0.1
+    port: 13310
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+        - monitor@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+        - xtrabackup@localhost
+        - monitor@localhost
+        - clustercheck@localhost
+      allowed_replication_accounts:
+        - root@localhost
