@@ -31,15 +31,22 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
 fi
 
 TMP_DIR="$(mktemp -d)"
-cleanup() {
-  docker compose -f "$COMPOSE_FILE" down -v --remove-orphans >/dev/null 2>&1 || true
-  rm -rf "$TMP_DIR"
-}
-trap cleanup EXIT
-
 compose() {
   docker compose -f "$COMPOSE_FILE" "$@"
 }
+
+cleanup() {
+  local status=$?
+  if [ "$status" -ne 0 ]; then
+    echo "test-mysql-harness: failed (exit $status); container diagnostics:" >&2
+    compose ps -a >&2 || true
+    compose logs --no-color --tail=200 >&2 || true
+  fi
+  compose down -v --remove-orphans >/dev/null 2>&1 || true
+  rm -rf "$TMP_DIR"
+  exit "$status"
+}
+trap cleanup EXIT
 
 echo "Starting MySQL harness containers..."
 compose up -d --wait
@@ -77,7 +84,7 @@ run_scan() {
     cat "$stderr" >&2 || true
     return 1
   fi
-  "$PYTHON_BIN" - "$report" "$want_status" <<'PY'
+  if ! "$PYTHON_BIN" - "$report" "$want_status" <<'PY'
 import json
 import sys
 
@@ -91,6 +98,12 @@ if got != expected:
 if len(report.get("targets", [])) != 1:
     raise SystemExit(f"expected one target in {report_path}")
 PY
+  then
+    echo "FAIL: $name report check failed" >&2
+    cat "$stdout" >&2 || true
+    cat "$stderr" >&2 || true
+    exit 1
+  fi
   echo "PASS: $name scan exited $want_code with both starter checks $want_status"
 }
 
