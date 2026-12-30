@@ -4,6 +4,7 @@ package engine
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +71,14 @@ func TestRunnerEvaluatesWhenPrecondition(t *testing.T) {
 			},
 		},
 	}
+	col.Sessions["when-old"] = &collector.FakeSession{
+		Info: collector.Fingerprint{Engine: "mysql", Flavor: "mysql", Version: "5.7.44", TLSVerified: true},
+		BySQL: map[string]collector.FactResult{
+			"SHOW VARIABLES LIKE 'when_flag'": {
+				Rows: []map[string]any{{"Variable_name": "when_flag", "Value": "ON"}},
+			},
+		},
+	}
 
 	runner := &Runner{
 		Version:    "0.0.0-dev",
@@ -83,6 +92,7 @@ func TestRunnerEvaluatesWhenPrecondition(t *testing.T) {
 		{Name: "when-true", Engine: "mysql", Flavor: "mysql", Mode: core.ModeDefault, TLSVerified: true},
 		{Name: "when-false", Engine: "mysql", Flavor: "mysql", Mode: core.ModeDefault, TLSVerified: true},
 		{Name: "when-error", Engine: "mysql", Flavor: "mysql", Mode: core.ModeDefault, TLSVerified: true},
+		{Name: "when-old", Engine: "mysql", Flavor: "mysql", Mode: core.ModeDefault, TLSVerified: true},
 	})
 	if err != nil {
 		t.Fatalf("Runner.Run: %v", err)
@@ -100,5 +110,15 @@ func TestRunnerEvaluatesWhenPrecondition(t *testing.T) {
 	}
 	if got := byTarget["when-error"]; got.Status != core.StatusError || got.ErrorClass != core.ErrEvaluation {
 		t.Fatalf("when-error = %+v, want ERROR/evaluation", got)
+	}
+	if got := byTarget["when-old"]; got.Status != core.StatusSkipped || !strings.Contains(got.Reason, "outside") {
+		t.Fatalf("when-old = %+v, want SKIPPED for version outside range", got)
+	}
+	ref, ok := reg.StatementRef("RG-MY-WHEN-001", "var")
+	if !ok {
+		t.Fatal("statement ref missing from registry")
+	}
+	if got := col.Sessions["when-old"].CallCount(ref.Hash); got != 0 {
+		t.Fatalf("when-old fetched statement %d times, want 0 (version gating before when)", got)
 	}
 }

@@ -49,6 +49,40 @@ func queryString(t *testing.T, db *sql.DB, query string) string {
 	return v
 }
 
+func queryIntConn(t *testing.T, conn *sql.Conn, query string) int {
+	t.Helper()
+	var v int
+	if err := conn.QueryRowContext(context.Background(), query).Scan(&v); err != nil {
+		t.Fatalf("query %q: %v", query, err)
+	}
+	return v
+}
+
+func queryStringConn(t *testing.T, conn *sql.Conn, query string) string {
+	t.Helper()
+	var v string
+	if err := conn.QueryRowContext(context.Background(), query).Scan(&v); err != nil {
+		t.Fatalf("query %q: %v", query, err)
+	}
+	return v
+}
+
+func assertRestrictedFiles(t *testing.T, path string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		return
+	}
+	for _, suffix := range []string{"", "-wal", "-shm"} {
+		info, err := os.Stat(path + suffix)
+		if err != nil {
+			t.Fatalf("stat %s: %v", path+suffix, err)
+		}
+		if perm := info.Mode().Perm(); perm != 0o600 {
+			t.Fatalf("database file %s mode = %04o, want 0600", path+suffix, perm)
+		}
+	}
+}
+
 func TestDSNsSetSafetyPragmas(t *testing.T) {
 	w := writerDSN("/tmp/example.db")
 	for _, want := range []string{"_busy_timeout=5000", "_foreign_keys=1", "_journal_mode=WAL", "_synchronous=NORMAL", "_txlock=immediate"} {
@@ -68,6 +102,7 @@ func TestDSNsSetSafetyPragmas(t *testing.T) {
 }
 
 func TestOpenPragmasPoolsAndPermissions(t *testing.T) {
+	ctx := context.Background()
 	st, path := openTestStore(t, []byte("pragma-key"))
 
 	if got := st.writer.Stats().MaxOpenConnections; got != 1 {
@@ -108,20 +143,104 @@ func TestOpenPragmasPoolsAndPermissions(t *testing.T) {
 		t.Fatal("reader pool accepted a write")
 	}
 
-	if runtime.GOOS != "windows" {
-		info, statErr := os.Stat(path)
-		if statErr != nil {
-			t.Fatal(statErr)
+	// Force a write so SQLite creates WAL/SHM files, then check all file modes.
+	if writeErr := st.UpsertTarget(ctx, store.TargetRecord{
+		Name: "perm-target", Engine: "mysql", Host: "db1.internal", Port: 3306, Mode: core.ModeDefault,
+	}); writeErr != nil {
+		t.Fatal(writeErr)
+	}
+	assertRestrictedFiles(t, path)
+
+	// Foreign keys are enforced on the writer connection.
+	if _, fkErr := st.writer.ExecContext(ctx,
+		`INSERT INTO findings(scan_id, idx, check_id, target, title, severity, domain, kind, status, remediation)
+		 VALUES ('missing-scan', 0, 'c', 't', 't', 'low', 'd', 'config', 'FAIL', 'r')`); fkErr == nil {
+		t.Fatal("foreign_keys=ON not enforced: insert with missing scan succeeded")
+	}
+}
+
+func TestPragmasApplyToEveryPooledConnection(t *testing.T) {
+	ctx := context.Background()
+	st, _ := openTestStore(t, []byte("pooled-pragmas"))
+
+	// Hold every reader connection open at once so the pool must create
+	// distinct physical connections, then verify pragmas on each one.
+	conns := make([]*sql.Conn, readerMaxConns)
+	for i := range conns {
+		conn, connErr := st.reader.Conn(ctx)
+		if connErr != nil {
+			t.Fatalf("acquire reader conn %d: %v", i, connErr)
 		}
-		if perm := info.Mode().Perm(); perm != 0o600 {
-			t.Fatalf("database file mode = %04o, want 0600", perm)
+		conns[i] = conn
+	}
+	if got := st.reader.Stats().OpenConnections; got != readerMaxConns {
+		t.Fatalf("reader open connections = %d, want %d", got, readerMaxConns)
+	}
+	for i, conn := range conns {
+		if got := queryIntConn(t, conn, "PRAGMA query_only"); got != 1 {
+			t.Fatalf("reader conn %d query_only = %d, want 1", i, got)
 		}
-		for _, suffix := range []string{"-wal", "-shm"} {
-			info, statErr = os.Stat(path + suffix)
-			if statErr == nil && info.Mode().Perm() != 0o600 {
-				t.Fatalf("database file %s mode = %04o, want 0600", suffix, info.Mode().Perm())
-			}
+		if got := queryIntConn(t, conn, "PRAGMA busy_timeout"); got != busyTimeoutMS {
+			t.Fatalf("reader conn %d busy_timeout = %d, want %d", i, got, busyTimeoutMS)
 		}
+		if got := queryIntConn(t, conn, "PRAGMA foreign_keys"); got != 1 {
+			t.Fatalf("reader conn %d foreign_keys = %d, want 1", i, got)
+		}
+		if got := queryStringConn(t, conn, "PRAGMA journal_mode"); !strings.EqualFold(got, "wal") {
+			t.Fatalf("reader conn %d journal_mode = %q, want wal", i, got)
+		}
+		if _, writeErr := conn.ExecContext(ctx,
+			`INSERT INTO targets(name, engine, flavor, host, port, mode) VALUES ('ro','mysql','','h',3306,'default')`); writeErr == nil {
+			t.Fatalf("reader conn %d accepted a write", i)
+		}
+	}
+	for _, conn := range conns {
+		if closeErr := conn.Close(); closeErr != nil {
+			t.Fatalf("close reader conn: %v", closeErr)
+		}
+	}
+
+	// The single writer connection must carry the write-side pragmas too.
+	writerConn, connErr := st.writer.Conn(ctx)
+	if connErr != nil {
+		t.Fatalf("acquire writer conn: %v", connErr)
+	}
+	defer func() { _ = writerConn.Close() }()
+	if got := queryIntConn(t, writerConn, "PRAGMA query_only"); got != 0 {
+		t.Fatalf("writer query_only = %d, want 0", got)
+	}
+	if got := queryIntConn(t, writerConn, "PRAGMA busy_timeout"); got != busyTimeoutMS {
+		t.Fatalf("writer busy_timeout = %d, want %d", got, busyTimeoutMS)
+	}
+	if got := queryIntConn(t, writerConn, "PRAGMA foreign_keys"); got != 1 {
+		t.Fatalf("writer foreign_keys = %d, want 1", got)
+	}
+	if got := queryIntConn(t, writerConn, "PRAGMA synchronous"); got != 1 {
+		t.Fatalf("writer synchronous = %d, want 1 (NORMAL)", got)
+	}
+}
+
+func TestSchemaVersionRecordedAndNewerVersionRejected(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "schema.db")
+	st, openErr := Open(path, nil)
+	if openErr != nil {
+		t.Fatal(openErr)
+	}
+	if got := queryInt(t, st.writer, "PRAGMA user_version"); got != schemaVersion {
+		t.Fatalf("user_version = %d, want %d", got, schemaVersion)
+	}
+	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "1" {
+		t.Fatalf("schema_meta schema_version = %q, want 1", got)
+	}
+	if _, execErr := st.writer.ExecContext(ctx, `PRAGMA user_version = 99`); execErr != nil {
+		t.Fatal(execErr)
+	}
+	if closeErr := st.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	if _, err := Open(path, nil); err == nil || !strings.Contains(err.Error(), "newer than supported") {
+		t.Fatalf("Open with future schema version: got %v, want newer-than-supported error", err)
 	}
 }
 
@@ -306,6 +425,9 @@ func TestStoreRoundTripRedactionAndAudit(t *testing.T) {
 		}
 	}
 
+	// WAL and SHM files are still 0600 after writes.
+	assertRestrictedFiles(t, path)
+
 	// Raw database files (main, WAL, SHM) must not contain any canary either.
 	if closeErr := st.Close(); closeErr != nil {
 		t.Fatal(closeErr)
@@ -395,7 +517,7 @@ func TestStoreValidationAndErrors(t *testing.T) {
 
 func TestStoreConcurrency(t *testing.T) {
 	ctx := context.Background()
-	st, _ := openTestStore(t, []byte("concurrency-key"))
+	st, path := openTestStore(t, []byte("concurrency-key"))
 	var wg sync.WaitGroup
 	errCh := make(chan error, 32)
 
@@ -466,6 +588,7 @@ func TestStoreConcurrency(t *testing.T) {
 	for runErr := range errCh {
 		t.Fatalf("concurrent store error: %v", runErr)
 	}
+	assertRestrictedFiles(t, path)
 	if chainErr := st.VerifyAuditChain(ctx); chainErr != nil {
 		t.Fatalf("VerifyAuditChain after concurrency: %v", chainErr)
 	}
