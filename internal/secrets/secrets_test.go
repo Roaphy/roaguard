@@ -3,10 +3,12 @@
 package secrets
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -21,10 +23,17 @@ func TestValueMasksInFormattingAndJSON(t *testing.T) {
 	if v.Reveal() != canary {
 		t.Fatal("Reveal must return the raw secret")
 	}
+	var logBuf bytes.Buffer
+	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
+	logger.Info("connect", "password", v)
+	if lv := v.LogValue(); lv.Kind() != slog.KindString || lv.String() != Redacted {
+		t.Fatalf("LogValue = %v (%v), want %q", lv, lv.Kind(), Redacted)
+	}
 	surfaces := []string{
 		v.String(),
 		v.GoString(),
 		fmt.Sprintf("%s|%v|%#v", v, v, v),
+		logBuf.String(),
 	}
 	encoded, err := json.Marshal(v)
 	if err != nil {
@@ -155,6 +164,7 @@ func writeSecretFile(t *testing.T, dir, name, content string, mode os.FileMode) 
 func TestFileProvider(t *testing.T) {
 	dir := t.TempDir()
 	writeSecretFile(t, dir, "db.password", canary+"\r\n", 0o600)
+	writeSecretFile(t, dir, "lf.password", canary+"\n", 0o600)
 	writeSecretFile(t, dir, "empty.password", "\n", 0o600)
 	writeSecretFile(t, dir, "big.password", strings.Repeat("x", 5000), 0o600)
 
@@ -167,6 +177,13 @@ func TestFileProvider(t *testing.T) {
 	}
 	if val.Reveal() != canary {
 		t.Fatalf("secret not trimmed correctly: %q", val.Reveal())
+	}
+	lfVal, lfErr := p.Resolve(ctx, Ref{Kind: KindFile, Target: "lf.password"})
+	if lfErr != nil {
+		t.Fatalf("Resolve LF file: %v", lfErr)
+	}
+	if lfVal.Reveal() != canary {
+		t.Fatalf("LF secret not trimmed correctly: %q", lfVal.Reveal())
 	}
 
 	if _, err := p.Resolve(ctx, Ref{Kind: KindFile, Target: "missing.password"}); !errors.Is(err, ErrUnavailable) {
@@ -212,9 +229,12 @@ func TestFileProviderRefusesOpenPermissions(t *testing.T) {
 	}
 	dir := t.TempDir()
 	writeSecretFile(t, dir, "wide.password", canary, 0o644)
+	writeSecretFile(t, dir, "group.password", canary, 0o640)
 	p := FileProvider{Root: dir}
-	if _, err := p.Resolve(context.Background(), Ref{Kind: KindFile, Target: "wide.password"}); !errors.Is(err, ErrInvalidRef) {
-		t.Fatalf("world-readable file: got %v, want ErrInvalidRef", err)
+	for _, name := range []string{"wide.password", "group.password"} {
+		if _, err := p.Resolve(context.Background(), Ref{Kind: KindFile, Target: name}); !errors.Is(err, ErrInvalidRef) {
+			t.Fatalf("permissive file %s: got %v, want ErrInvalidRef", name, err)
+		}
 	}
 }
 
