@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -33,7 +34,83 @@ import (
 const (
 	readerMaxConns = 4
 	busyTimeoutMS  = 5000
+	schemaVersion  = 1
 )
+
+// migration is one ordered schema change. Each migration runs in its own
+// transaction and records its version in PRAGMA user_version and schema_meta.
+type migration struct {
+	version int
+	stmts   []string
+}
+
+var migrations = []migration{
+	{
+		version: 1,
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS schema_meta (
+				key TEXT PRIMARY KEY,
+				value TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS targets (
+				name TEXT PRIMARY KEY,
+				engine TEXT NOT NULL,
+				flavor TEXT NOT NULL DEFAULT '',
+				host TEXT NOT NULL,
+				port INTEGER NOT NULL,
+				mode TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS scans (
+				scan_id TEXT PRIMARY KEY,
+				roaguard_version TEXT NOT NULL,
+				started_at TEXT NOT NULL,
+				finished_at TEXT NOT NULL,
+				tls_verification_disabled INTEGER NOT NULL,
+				custom_checks_enabled INTEGER NOT NULL,
+				scan_digest_sha256 TEXT NOT NULL DEFAULT '',
+				targets_json TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS findings (
+				scan_id TEXT NOT NULL,
+				idx INTEGER NOT NULL,
+				check_id TEXT NOT NULL,
+				target TEXT NOT NULL,
+				title TEXT NOT NULL,
+				severity TEXT NOT NULL,
+				domain TEXT NOT NULL,
+				kind TEXT NOT NULL,
+				status TEXT NOT NULL,
+				reason TEXT NOT NULL DEFAULT '',
+				error_class TEXT NOT NULL DEFAULT '',
+				advisory_label TEXT NOT NULL DEFAULT '',
+				redacted_evidence_json TEXT NOT NULL DEFAULT '',
+				remediation TEXT NOT NULL,
+				references_json TEXT NOT NULL DEFAULT '',
+				benchmark_ref_json TEXT NOT NULL DEFAULT '',
+				PRIMARY KEY (scan_id, idx),
+				FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
+			)`,
+			`CREATE TABLE IF NOT EXISTS report_meta (
+				report_id TEXT PRIMARY KEY,
+				scan_id TEXT NOT NULL,
+				format TEXT NOT NULL,
+				path TEXT NOT NULL,
+				digest TEXT NOT NULL,
+				created_at TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS audit_log (
+				seq INTEGER PRIMARY KEY,
+				timestamp TEXT NOT NULL,
+				actor TEXT NOT NULL,
+				action TEXT NOT NULL,
+				source_ip TEXT NOT NULL,
+				detail TEXT NOT NULL,
+				prev_hash TEXT NOT NULL,
+				event_hash TEXT NOT NULL
+			)`,
+		},
+	},
+}
 
 var _ store.Repository = (*Store)(nil)
 
@@ -140,73 +217,33 @@ func (s *Store) migrate(ctx context.Context) error {
 		return fmt.Errorf("begin sqlite migration: %w", txErr)
 	}
 	defer func() { _ = tx.Rollback() }()
-	stmts := []string{
-		`CREATE TABLE IF NOT EXISTS schema_meta (
-			key TEXT PRIMARY KEY,
-			value TEXT NOT NULL
-		)`,
-		`CREATE TABLE IF NOT EXISTS targets (
-			name TEXT PRIMARY KEY,
-			engine TEXT NOT NULL,
-			flavor TEXT NOT NULL DEFAULT '',
-			host TEXT NOT NULL,
-			port INTEGER NOT NULL,
-			mode TEXT NOT NULL
-		)`,
-		`CREATE TABLE IF NOT EXISTS scans (
-			scan_id TEXT PRIMARY KEY,
-			roaguard_version TEXT NOT NULL,
-			started_at TEXT NOT NULL,
-			finished_at TEXT NOT NULL,
-			tls_verification_disabled INTEGER NOT NULL,
-			custom_checks_enabled INTEGER NOT NULL,
-			scan_digest_sha256 TEXT NOT NULL DEFAULT '',
-			targets_json TEXT NOT NULL
-		)`,
-		`CREATE TABLE IF NOT EXISTS findings (
-			scan_id TEXT NOT NULL,
-			idx INTEGER NOT NULL,
-			check_id TEXT NOT NULL,
-			target TEXT NOT NULL,
-			title TEXT NOT NULL,
-			severity TEXT NOT NULL,
-			domain TEXT NOT NULL,
-			kind TEXT NOT NULL,
-			status TEXT NOT NULL,
-			reason TEXT NOT NULL DEFAULT '',
-			error_class TEXT NOT NULL DEFAULT '',
-			advisory_label TEXT NOT NULL DEFAULT '',
-			redacted_evidence_json TEXT NOT NULL DEFAULT '',
-			remediation TEXT NOT NULL,
-			references_json TEXT NOT NULL DEFAULT '',
-			benchmark_ref_json TEXT NOT NULL DEFAULT '',
-			PRIMARY KEY (scan_id, idx),
-			FOREIGN KEY (scan_id) REFERENCES scans(scan_id) ON DELETE CASCADE
-		)`,
-		`CREATE TABLE IF NOT EXISTS report_meta (
-			report_id TEXT PRIMARY KEY,
-			scan_id TEXT NOT NULL,
-			format TEXT NOT NULL,
-			path TEXT NOT NULL,
-			digest TEXT NOT NULL,
-			created_at TEXT NOT NULL
-		)`,
-		`CREATE TABLE IF NOT EXISTS audit_log (
-			seq INTEGER PRIMARY KEY,
-			timestamp TEXT NOT NULL,
-			actor TEXT NOT NULL,
-			action TEXT NOT NULL,
-			source_ip TEXT NOT NULL,
-			detail TEXT NOT NULL,
-			prev_hash TEXT NOT NULL,
-			event_hash TEXT NOT NULL
-		)`,
-		`INSERT OR IGNORE INTO schema_meta(key, value) VALUES ('schema_version', '1')`,
+	var current int
+	if curErr := tx.QueryRowContext(ctx, `PRAGMA user_version`).Scan(&current); curErr != nil {
+		return fmt.Errorf("read sqlite schema version: %w", curErr)
 	}
-	for _, stmt := range stmts {
-		if _, execErr := tx.ExecContext(ctx, stmt); execErr != nil {
-			return fmt.Errorf("apply sqlite schema: %w", execErr)
+	if current > schemaVersion {
+		return fmt.Errorf("sqlite schema version %d is newer than supported %d", current, schemaVersion)
+	}
+	for _, m := range migrations {
+		if m.version <= current {
+			continue
 		}
+		for _, stmt := range m.stmts {
+			if _, execErr := tx.ExecContext(ctx, stmt); execErr != nil {
+				return fmt.Errorf("apply sqlite schema version %d: %w", m.version, execErr)
+			}
+		}
+		if _, err := tx.ExecContext(ctx, fmt.Sprintf(`PRAGMA user_version = %d`, m.version)); err != nil {
+			return fmt.Errorf("set sqlite schema version %d: %w", m.version, err)
+		}
+		if _, err := tx.ExecContext(ctx,
+			`INSERT INTO schema_meta(key, value) VALUES ('schema_version', ?)
+			 ON CONFLICT(key) DO UPDATE SET value = excluded.value`,
+			strconv.Itoa(m.version),
+		); err != nil {
+			return fmt.Errorf("record sqlite schema version %d: %w", m.version, err)
+		}
+		current = m.version
 	}
 	if commitErr := tx.Commit(); commitErr != nil {
 		return fmt.Errorf("commit sqlite schema: %w", commitErr)
