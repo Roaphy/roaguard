@@ -1,0 +1,68 @@
+name: roaguard-postgresql-harness
+
+services:
+  postgres-hardened:
+    image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    entrypoint: ["/bin/sh", "/harness/entrypoint.sh"]
+    command:
+      - "-c"
+      - "ssl=on"
+      - "-c"
+      - "ssl_cert_file=/tmp/roaguard-tls/server.crt"
+      - "-c"
+      - "ssl_key_file=/tmp/roaguard-tls/server.key"
+      - "-c"
+      - "password_encryption=scram-sha-256"
+      - "-c"
+      - "hba_file=/harness/hardened-pg_hba.conf"
+      - "-c"
+      - "listen_addresses=*"
+    environment:
+      POSTGRES_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
+      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+    ports:
+      - "127.0.0.1:15432:5432"
+    volumes:
+      - ../../grants/postgresql-default.sql:/grants/postgresql-default.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./:/harness:ro
+      - ${ROAGUARD_PG_TLS_SRC:?set ROAGUARD_PG_TLS_SRC}:/harness-tls-src:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$${ROAGUARD_SCAN_PASSWORD}\" psql -h 127.0.0.1 --username=roaguard_scan --dbname=postgres --no-password -tAc 'SELECT 1'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 10s
+
+  postgres-weak:
+    image: postgres:17-bookworm@sha256:b05ed042e6779f57c6a9b67eb475035c254a7ac8b6dfb1280491aa5bd83da3b8
+    entrypoint: ["/bin/sh", "/harness/entrypoint.sh"]
+    command:
+      - "-c"
+      - "ssl=on"
+      - "-c"
+      - "ssl_cert_file=/tmp/roaguard-tls/server.crt"
+      - "-c"
+      - "ssl_key_file=/tmp/roaguard-tls/server.key"
+      - "-c"
+      - "password_encryption=md5"
+      - "-c"
+      - "hba_file=/harness/weak-pg_hba.conf"
+      - "-c"
+      - "listen_addresses=*"
+    environment:
+      POSTGRES_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
+      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+    ports:
+      - "127.0.0.1:15433:5432"
+    volumes:
+      - ../../grants/postgresql-default.sql:/grants/postgresql-default.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./:/harness:ro
+      - ${ROAGUARD_PG_TLS_SRC:?set ROAGUARD_PG_TLS_SRC}:/harness-tls-src:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$${ROAGUARD_SCAN_PASSWORD}\" psql -h 127.0.0.1 --username=roaguard_scan --dbname=postgres --no-password -tAc 'SELECT 1'"]
+      interval: 2s
+      timeout: 5s
+      retries: 60
+      start_period: 10s

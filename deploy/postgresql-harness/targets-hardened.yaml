@@ -1,0 +1,12 @@
+schema_version: 1
+targets:
+  - name: postgresql-hardened
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15432
+    database: postgres
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD

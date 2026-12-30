@@ -17,6 +17,7 @@ import (
 	"github.com/Roaphy/roaguard/internal/checks"
 	"github.com/Roaphy/roaguard/internal/collector"
 	mysqlcollector "github.com/Roaphy/roaguard/internal/collector/mysql"
+	postgresqlcollector "github.com/Roaphy/roaguard/internal/collector/postgresql"
 	"github.com/Roaphy/roaguard/internal/core"
 	"github.com/Roaphy/roaguard/internal/engine"
 	"github.com/Roaphy/roaguard/internal/evidence"
@@ -61,7 +62,8 @@ func defaultScanDeps() scanDeps {
 		newScanID: generateScanID,
 		buildCollectors: func(allowlist *netguard.Allowlist, resolver secrets.Resolver) map[string]collector.Collector {
 			return map[string]collector.Collector{
-				"mysql": mysqlcollector.New(allowlist, resolver),
+				"mysql":      mysqlcollector.New(allowlist, resolver),
+				"postgresql": postgresqlcollector.New(allowlist, resolver),
 			}
 		},
 	}

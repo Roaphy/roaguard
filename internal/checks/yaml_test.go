@@ -57,6 +57,18 @@ func TestLoadBuiltinChecks(t *testing.T) {
 			t.Fatalf("check %s verification status = %q", id, chk.Verified.Status)
 		}
 	}
+	for _, id := range []string{"RG-PG-TLS-001", "RG-PG-AUTH-001", "RG-PG-AUTH-004"} {
+		chk, ok := reg.Get(id)
+		if !ok {
+			t.Fatalf("built-in check %s missing", id)
+		}
+		if chk.Engine != "postgresql" || chk.Query == nil || len(chk.Query.Statements) != 1 {
+			t.Fatalf("unexpected built-in check %s: %+v", id, chk)
+		}
+		if chk.Verified.Status != "verified" {
+			t.Fatalf("check %s verification status = %q", id, chk.Verified.Status)
+		}
+	}
 }
 
 func TestLoadYAMLBytesStrict(t *testing.T) {
