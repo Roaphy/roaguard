@@ -22,6 +22,8 @@ services:
     environment:
       <<: *mysql-common
       HARNESS_PROFILE: mysql-hardened
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=999,gid=999
     ports:
       - "127.0.0.1:13306:3306"
     volumes:
@@ -31,7 +33,6 @@ services:
       - ./hardened.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
       - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
-      - ${ROAGUARD_MYSQL_KEYRING_MYSQL:?set ROAGUARD_MYSQL_KEYRING_MYSQL}:/var/lib/mysql-keyring
       - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
     healthcheck: *mysql-healthcheck
 
@@ -67,6 +68,8 @@ services:
       <<: *mysql-common
       HARNESS_PROFILE: percona-hardened
       PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=1001,gid=1001
     ports:
       - "127.0.0.1:13308:3306"
     volumes:
@@ -76,7 +79,6 @@ services:
       - ./hardened.cnf:/etc/my.cnf.d/roaguard.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
       - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
-      - ${ROAGUARD_MYSQL_KEYRING_PERCONA:?set ROAGUARD_MYSQL_KEYRING_PERCONA}:/var/lib/mysql-keyring
       - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
     healthcheck: *mysql-healthcheck
 
@@ -116,6 +118,8 @@ services:
       CLUSTER_NAME: roaguard-pxc-hardened
       XTRABACKUP_PASSWORD: roaguard-xtrabackup-harness-only
       PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=1001,gid=1001
     ports:
       - "127.0.0.1:13310:3306"
     volumes:
@@ -126,7 +130,6 @@ services:
       - ./pxc-hardened.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard-pxc.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
       - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
-      - ${ROAGUARD_MYSQL_KEYRING_PXC:?set ROAGUARD_MYSQL_KEYRING_PXC}:/var/lib/mysql-keyring
       - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
     healthcheck: *mysql-healthcheck
 

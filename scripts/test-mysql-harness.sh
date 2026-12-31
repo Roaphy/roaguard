@@ -60,12 +60,6 @@ generate_tls() {
 generate_tls "$TLS_HARDENED" 3650
 generate_tls "$TLS_WEAK" 1
 chmod 755 "$TMP_DIR"
-KEYRING_ROOT="$TMP_DIR/keyring"
-mkdir -p "$KEYRING_ROOT/mysql" "$KEYRING_ROOT/percona" "$KEYRING_ROOT/pxc"
-chmod -R 777 "$KEYRING_ROOT"
-export ROAGUARD_MYSQL_KEYRING_MYSQL="$KEYRING_ROOT/mysql"
-export ROAGUARD_MYSQL_KEYRING_PERCONA="$KEYRING_ROOT/percona"
-export ROAGUARD_MYSQL_KEYRING_PXC="$KEYRING_ROOT/pxc"
 export ROAGUARD_MYSQL_TLS_HARDENED="$TLS_HARDENED"
 export ROAGUARD_MYSQL_TLS_WEAK="$TLS_WEAK"
 
@@ -78,6 +72,8 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-mysql-harness: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
+    compose run --rm --no-deps --user 999:999 --entrypoint sh mysql-hardened -c 'id; ls -ld /var/lib/mysql-keyring; touch /var/lib/mysql-keyring/.probe && echo probe-ok || echo probe-fail' >&2 || true
+    compose run --rm --no-deps --user 1001:1001 --entrypoint sh percona-hardened -c 'id; ls -ld /var/lib/mysql-keyring; touch /var/lib/mysql-keyring/.probe && echo probe-ok || echo probe-fail' >&2 || true
     compose logs --no-color --tail=1200 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
