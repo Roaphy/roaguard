@@ -3,7 +3,7 @@
 # Shared init hook for the MySQL, Percona Server, and PXC harness containers.
 # It applies the least-privilege default grants, the opt-in Mode B metadata
 # views for a second scanner account, and profile-specific fixtures.
-set -eu
+set -e
 
 : "${ROAGUARD_SCAN_PASSWORD:?ROAGUARD_SCAN_PASSWORD is required}"
 : "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD is required}"
