@@ -19,6 +19,7 @@ services:
       - "--ssl-ca=/harness-tls-src/ca.pem"
       - "--ssl-cert=/harness-tls-src/server.crt"
       - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/usr/local/bin/docker-entrypoint.sh"]
     environment:
       <<: *mysql-common
       HARNESS_PROFILE: mysql-hardened
@@ -30,6 +31,7 @@ services:
       - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
       - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
       - ./hardened.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
       - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
@@ -64,6 +66,7 @@ services:
       - "--ssl-ca=/harness-tls-src/ca.pem"
       - "--ssl-cert=/harness-tls-src/server.crt"
       - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/docker-entrypoint.sh"]
     environment:
       <<: *mysql-common
       HARNESS_PROFILE: percona-hardened
@@ -76,6 +79,7 @@ services:
       - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
       - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
       - ./hardened.cnf:/etc/my.cnf.d/roaguard.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
       - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
@@ -112,6 +116,7 @@ services:
       - "--ssl-ca=/harness-tls-src/ca.pem"
       - "--ssl-cert=/harness-tls-src/server.crt"
       - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/entrypoint.sh"]
     environment:
       <<: *mysql-common
       HARNESS_PROFILE: pxc-hardened
@@ -126,6 +131,7 @@ services:
       - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
       - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
       - ./hardened.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard.cnf:ro
       - ./pxc-hardened.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard-pxc.cnf:ro
       - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro

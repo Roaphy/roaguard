@@ -79,7 +79,7 @@ compose up -d --wait --quiet-pull
 echo "Waiting for all three cluster nodes to sync..."
 cluster_ready=0
 for _ in $(seq 1 60); do
-  state="$(compose exec -T pxc1 mysql --protocol=socket -uroot -p"$ROAGUARD_HARNESS_ROOT_PASSWORD" \
+  state="$(compose exec -T pxc1 mysql --protocol=socket --socket=/tmp/mysql.sock -uroot -p"$ROAGUARD_HARNESS_ROOT_PASSWORD" \
     --batch --skip-column-names \
     -e "SELECT CONCAT(@@wsrep_cluster_size, ':', @@wsrep_cluster_status, ':', @@wsrep_local_state_comment);" 2>/dev/null || true)"
   if [ "$state" = "3:Primary:Synced" ]; then

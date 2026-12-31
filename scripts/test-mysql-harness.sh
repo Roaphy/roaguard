@@ -72,8 +72,6 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-mysql-harness: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
-    compose run --rm --no-deps --user 999:999 --entrypoint sh mysql-hardened -c 'id; ls -ld /var/lib/mysql-keyring; mount | grep mysql-keyring || true; touch /var/lib/mysql-keyring/.probe && echo probe-ok || echo probe-fail; printf "" > /var/lib/mysql-keyring/component_keyring_file && echo create-ok || echo create-fail; ls -la /var/lib/mysql-keyring; mkdir -p /tmp/probe-data; mysqld --initialize-insecure --datadir=/tmp/probe-data --log-error-verbosity=3; echo mysqld-rc=$?; ls -la /var/lib/mysql-keyring' >&2 || true
-    compose run --rm --no-deps --user 1001:1001 --entrypoint sh percona-hardened -c 'id; ls -ld /var/lib/mysql-keyring; touch /var/lib/mysql-keyring/.probe && echo probe-ok || echo probe-fail' >&2 || true
     compose logs --no-color --tail=1200 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
