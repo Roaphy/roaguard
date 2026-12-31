@@ -82,7 +82,7 @@ for _ in $(seq 1 60); do
   state="$(compose exec -T -e MYSQL_PWD="$ROAGUARD_SCAN_PASSWORD" pxc1 \
     mysql -h127.0.0.1 --protocol=TCP --ssl-mode=REQUIRED -uroaguard_scan \
     --batch --skip-column-names \
-    -e "SELECT CONCAT(@@wsrep_cluster_size, ':', @@wsrep_cluster_status, ':', @@wsrep_local_state_comment);" 2>&1 || true)"
+    -e "SELECT CONCAT((SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME='wsrep_cluster_size'), ':', (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME='wsrep_cluster_status'), ':', (SELECT VARIABLE_VALUE FROM performance_schema.global_status WHERE VARIABLE_NAME='wsrep_local_state_comment'));" 2>&1 || true)"
   if [ "$state" = "3:Primary:Synced" ]; then
     cluster_ready=1
     break
