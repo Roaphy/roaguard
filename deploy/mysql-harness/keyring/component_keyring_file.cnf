@@ -1,4 +1,4 @@
 {
-  "path": "/var/lib/mysql/component_keyring_file",
+  "path": "/tmp/component_keyring_file",
   "read_only": false
 }
