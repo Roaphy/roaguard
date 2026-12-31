@@ -22,6 +22,8 @@ services:
     environment:
       <<: *mysql-common
       HARNESS_PROFILE: mysql-hardened
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=1777
     ports:
       - "127.0.0.1:13306:3306"
     volumes:
@@ -66,6 +68,8 @@ services:
       <<: *mysql-common
       HARNESS_PROFILE: percona-hardened
       PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=1777
     ports:
       - "127.0.0.1:13308:3306"
     volumes:
@@ -114,6 +118,8 @@ services:
       CLUSTER_NAME: roaguard-pxc-hardened
       XTRABACKUP_PASSWORD: roaguard-xtrabackup-harness-only
       PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=1777
     ports:
       - "127.0.0.1:13310:3306"
     volumes:

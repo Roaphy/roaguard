@@ -60,6 +60,7 @@ ALL_CHECKS = CONFIG_CHECKS | MANUAL_CHECKS | LIFECYCLE_CHECKS
 LIVE_BOTH_REQUIRED_EXCEPTIONS = {
     "RG-MY-AUTH-003",  # skip_grant_tables servers are rejected by self-check
     "RG-MY-AUTH-006",  # MySQL 8.0-only; harness instances are 8.4
+    "RG-MY-TLS-003",   # MySQL 8.4 rejects weak cipher values at startup; Go tests cover FAIL
     "RG-MY-TLS-006",   # scanner always negotiates TLS before checks run
 }
 

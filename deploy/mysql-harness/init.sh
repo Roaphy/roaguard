@@ -41,6 +41,22 @@ case "$HARNESS_PROFILE" in
     root_sql -e "INSTALL COMPONENT 'file://component_validate_password';"
     root_sql -e "SET PERSIST validate_password.policy = 'MEDIUM'; SET PERSIST validate_password.length = 12;"
     if [ -f /usr/lib64/mysql/plugin/component_audit_log_filter.so ]; then
+      root_sql <<'SQL'
+CREATE TABLE IF NOT EXISTS mysql.audit_log_filter (
+  filter_id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  filter JSON NOT NULL,
+  PRIMARY KEY (filter_id),
+  UNIQUE KEY filter_name (name)
+) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci;
+CREATE TABLE IF NOT EXISTS mysql.audit_log_user (
+  username VARCHAR(32) NOT NULL,
+  userhost VARCHAR(255) NOT NULL,
+  filtername VARCHAR(255) NOT NULL,
+  PRIMARY KEY (username, userhost),
+  FOREIGN KEY (filtername) REFERENCES mysql.audit_log_filter(name)
+) ENGINE=InnoDB CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci;
+SQL
       root_sql -e "INSTALL COMPONENT 'file://component_audit_log_filter';"
     fi
     # Password-locking attribute on every enabled account satisfies AUTH-008

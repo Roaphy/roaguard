@@ -50,7 +50,11 @@ openssl x509 -req -in "$TLS_DIR/server.csr" \
 rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl"
 chmod 755 "$TMP_DIR" "$TLS_DIR"
 chmod 644 "$TLS_DIR"/*
+KEYRING_DIR="$TMP_DIR/keyring"
+mkdir -p "$KEYRING_DIR"
+chmod 777 "$KEYRING_DIR"
 export ROAGUARD_MYSQL_PXC_TLS="$TLS_DIR"
+export ROAGUARD_MYSQL_PXC_KEYRING="$KEYRING_DIR"
 
 compose() {
   docker compose -f "$COMPOSE_FILE" "$@"
@@ -61,7 +65,7 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-mysql-pxc-cluster: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
-    compose logs --no-color --tail=250 >&2 || true
+    compose logs --no-color --tail=1200 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"

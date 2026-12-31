@@ -19,6 +19,7 @@ x-pxc-common: &pxc-common
     - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
     - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
     - ${ROAGUARD_MYSQL_PXC_TLS:?set ROAGUARD_MYSQL_PXC_TLS}:/harness-tls-src:ro
+    - ${ROAGUARD_MYSQL_PXC_KEYRING:?set ROAGUARD_MYSQL_PXC_KEYRING}:/var/lib/mysql-keyring
   healthcheck:
     test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=TCP --ssl-mode=REQUIRED -uroaguard_scan -p\"$${ROAGUARD_SCAN_PASSWORD}\" --silent"]
     interval: 3s

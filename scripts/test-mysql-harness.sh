@@ -72,7 +72,7 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-mysql-harness: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
-    compose logs --no-color --tail=250 >&2 || true
+    compose logs --no-color --tail=1200 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
