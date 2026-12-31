@@ -71,3 +71,5 @@ CREATE USER 'roaguard_scan'@'<SCANNER_HOST>'
 GRANT SELECT ON roaguard_meta.* TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON performance_schema.replication_connection_configuration
   TO 'roaguard_scan'@'<SCANNER_HOST>';
+GRANT SELECT ON performance_schema.keyring_component_status
+  TO 'roaguard_scan'@'<SCANNER_HOST>';

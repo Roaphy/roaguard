@@ -70,6 +70,11 @@ SQL
       root_sql -e "ALTER USER ${acct} FAILED_LOGIN_ATTEMPTS 5 PASSWORD_LOCK_TIME 1;"
     done <"$ACCOUNTS"
     rm -f "$ACCOUNTS"
+    if [ "$HARNESS_PROFILE" = "pxc-hardened" ]; then
+      # The PXC entrypoint grants monitor broad system-schema access; the
+      # harness does not use that account, so remove the schema grant.
+      root_sql -e "REVOKE SELECT ON performance_schema.* FROM 'monitor'@'localhost';"
+    fi
     ;;
   mysql-weak|percona-weak|pxc-weak)
     root_sql <<'SQL'
