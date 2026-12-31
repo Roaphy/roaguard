@@ -36,7 +36,7 @@ CREATE SQL SECURITY DEFINER VIEW roaguard_meta.v_accounts AS
     (Repl_client_priv = 'Y')             AS has_repl_client,
     (password_expired = 'Y')             AS is_password_expired,
     password_lifetime,
-    JSON_CONTAINS_PATH(User_attributes, 'one', '$.Password_locking') AS has_password_locking
+    COALESCE(JSON_CONTAINS_PATH(User_attributes, 'one', '$.Password_locking'), 0) AS has_password_locking
   FROM mysql.user;
 
 CREATE SQL SECURITY DEFINER VIEW roaguard_meta.v_global_grants AS

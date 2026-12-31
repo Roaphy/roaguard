@@ -107,6 +107,8 @@ def expected_statuses(target: str, check_id: str) -> set[str]:
 
     if check_id == "RG-MY-AUTH-003":
         return {"PASS"}
+    if check_id == "RG-MY-TLS-003":
+        return {"PASS"}  # MySQL 8.4 rejects weak cipher values at startup; Go tests cover FAIL
     if check_id == "RG-MY-TLS-006":
         return {"PASS"}
     if check_id == "RG-MY-AUD-001":
