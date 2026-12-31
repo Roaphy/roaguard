@@ -15,6 +15,7 @@ func TestCheckGrantsAcceptsDefaultAndModeBGrants(t *testing.T) {
 		"GRANT SELECT ON `mysql`.`db` TO `roaguard_scan`@`%`",
 		"GRANT SELECT ON `mysql`.`component` TO `roaguard_scan`@`%`",
 		"GRANT SELECT ON `performance_schema`.`replication_connection_configuration` TO `roaguard_scan`@`%`",
+		"GRANT SELECT ON `performance_schema`.`keyring_component_status` TO `roaguard_scan`@`%`",
 	}
 	if err := checkGrants(grants); err != nil {
 		t.Fatalf("default grants rejected: %v", err)
