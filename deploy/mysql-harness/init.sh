@@ -86,7 +86,7 @@ GRANT FILE ON *.* TO 'weak_file'@'%';
 CREATE USER IF NOT EXISTS 'weak_admin'@'%' IDENTIFIED BY 'WeakAdmin1';
 GRANT PROCESS, RELOAD, CREATE USER, SHUTDOWN ON *.* TO 'weak_admin'@'%' WITH GRANT OPTION;
 CREATE USER IF NOT EXISTS 'weak_definer'@'%' IDENTIFIED BY 'WeakDefiner1';
-GRANT SET_USER_ID ON *.* TO 'weak_definer'@'%';
+GRANT SET_ANY_DEFINER ON *.* TO 'weak_definer'@'%';
 CREATE USER IF NOT EXISTS 'weak_sys'@'%' IDENTIFIED BY 'WeakSys1';
 GRANT SELECT ON mysql.* TO 'weak_sys'@'%';
 GRANT SELECT ON test.* TO 'weak_sys'@'%';
