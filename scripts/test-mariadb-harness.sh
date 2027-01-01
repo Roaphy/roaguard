@@ -115,9 +115,17 @@ run_scan() {
 # Exit codes 1 (FAIL findings) and 3 (ERROR) are expected outcomes; verify
 # through the JSON reports instead of the process exit code.
 probe_tls
+dump_aborted() {
+  echo "test-mariadb-harness: aborted-connection diagnostics"
+  docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
+    mariadb -uroot -p"${ROAGUARD_HARNESS_ROOT_PASSWORD}" -N -e \
+    "SHOW GLOBAL STATUS WHERE Variable_name LIKE 'Aborted%'" || true
+  docker compose -f "$COMPOSE_FILE" logs --no-color mariadb-hardened 2>/dev/null | grep -iE "aborted|ssl|tls|handshake" | tail -20 || true
+}
 set +e
 run_scan "$TMP_DIR/targets-hardened.yaml" "$TMP_DIR/hardened-default.json"; echo "hardened default scan exit=$?"
 run_scan "$TMP_DIR/targets-hardened-full.yaml" "$TMP_DIR/hardened-full.json"; echo "hardened full scan exit=$?"
+dump_aborted
 run_scan "$TMP_DIR/targets-weak.yaml" "$TMP_DIR/weak-default.json"; echo "weak default scan exit=$?"
 run_scan "$TMP_DIR/targets-weak-full.yaml" "$TMP_DIR/weak-full.json"; echo "weak full scan exit=$?"
 set -e
