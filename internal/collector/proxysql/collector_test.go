@@ -51,6 +51,24 @@ func TestQueryRejectsNonSelect(t *testing.T) {
 	}
 }
 
+func TestIsFactoryDefaultOwnCredential(t *testing.T) {
+	if !isFactoryDefaultOwnCredential("admin", "admin") {
+		t.Fatal("admin:admin must be rejected as the scanner's own credential")
+	}
+	// A dedicated scanner admin entry is not the factory default, even when
+	// admin:admin remains in the credential list (RG-PX-AUTH-001 reports
+	// that residual entry as FAIL; the scan itself may proceed).
+	if isFactoryDefaultOwnCredential("roaguard_admin", "harness-admin-weak") {
+		t.Fatal("dedicated scanner admin entry must not be rejected")
+	}
+	if isFactoryDefaultOwnCredential("admin", "not-default") {
+		t.Fatal("admin with a changed password must not be rejected")
+	}
+	if isFactoryDefaultOwnCredential("roaguard_admin", "admin") {
+		t.Fatal("non-admin user with password admin is not the factory admin credential")
+	}
+}
+
 func TestClassifyQueryError(t *testing.T) {
 	if got := classifyQueryError(context.Background(), errString("no such table: main.foo")); got != "unknown_variable" {
 		t.Fatalf("no such table class = %q", got)

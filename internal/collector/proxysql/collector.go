@@ -363,8 +363,21 @@ func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error
 //   - full mode: main readable AND the admin credential is not the factory
 //     default (boolean projection only; the credential value itself is
 //     never selected).
+//
+// isFactoryDefaultOwnCredential reports whether the scanner's OWN login
+// pair is the factory default. Rejection is scoped to the scanner's own
+// credential: a dedicated scanner admin entry may coexist with a residual
+// admin:admin entry in the list, which RG-PX-AUTH-001 then reports as FAIL
+// instead of aborting the scan.
+func isFactoryDefaultOwnCredential(username, password string) bool {
+	return username == "admin" && password == "admin"
+}
+
 func (s *session) SelfCheck(ctx context.Context) error {
 	if s.fullMode {
+		if isFactoryDefaultOwnCredential(s.target.Auth.Username, s.password.Reveal()) {
+			return errors.New("refusing to scan with the factory-default admin:admin credential; set a dedicated non-default admin credential")
+		}
 		res, _, err := s.query(ctx,
 			"SELECT CASE WHEN variable_value = 'admin:admin' THEN 1 ELSE 0 END AS is_default_admin FROM main.global_variables WHERE variable_name = 'admin-admin_credentials'", 4)
 		if err != nil {

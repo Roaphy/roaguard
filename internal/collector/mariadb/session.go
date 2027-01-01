@@ -31,19 +31,23 @@ type queryResult struct {
 	Rows    []map[string]any
 }
 
-func (s *session) applySessionGuards(ctx context.Context, maxExecutionTimeMS, lockWaitTimeoutSec int) error {
-	// MariaDB has no max_execution_time (MySQL-only); its equivalent is
-	// max_statement_time in seconds (double). Verified against MariaDB
-	// server sources for 10.11 and 11.4 (sql/sys_vars.cc).
+// sessionGuardStatements builds the MariaDB session guard SQL. MariaDB has
+// no max_execution_time (MySQL-only, milliseconds); its equivalent is
+// max_statement_time in SECONDS (double). Verified against MariaDB server
+// sources for 10.11 and 11.4 (sql/sys_vars.cc).
+func sessionGuardStatements(maxExecutionTimeMS, lockWaitTimeoutSec int) []string {
 	maxStatementSeconds := float64(maxExecutionTimeMS) / 1000.0
 	if maxStatementSeconds < 0.001 {
 		maxStatementSeconds = 0.001
 	}
-	guards := []string{
+	return []string{
 		fmt.Sprintf("SET SESSION max_statement_time = %g", maxStatementSeconds),
 		fmt.Sprintf("SET SESSION lock_wait_timeout = %d", lockWaitTimeoutSec),
 	}
-	for _, stmt := range guards {
+}
+
+func (s *session) applySessionGuards(ctx context.Context, maxExecutionTimeMS, lockWaitTimeoutSec int) error {
+	for _, stmt := range sessionGuardStatements(maxExecutionTimeMS, lockWaitTimeoutSec) {
 		if _, err := s.conn.ExecContext(ctx, stmt); err != nil {
 			return err
 		}
