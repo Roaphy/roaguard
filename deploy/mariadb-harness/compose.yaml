@@ -17,8 +17,11 @@ services:
     environment:
       <<: *mariadb-common
       HARNESS_PROFILE: mariadb-hardened
-    ports:
-      - "127.0.0.1:13307:3306"
+    # Host networking: hardened profile binds 127.0.0.1 inside the container,
+    # which Docker published-port forwarding (container-IP destination)
+    # cannot reach. Host mode makes the mysqld port (13307) loopback-only
+    # on the runner, matching the scanner's published-port targets.
+    network_mode: host
     # secure_file_priv must exist (and normalize) for MariaDB's entrypoint
     # config check (mariadbd --verbose --help) to succeed.
     tmpfs:

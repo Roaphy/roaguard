@@ -2,6 +2,7 @@
 # MariaDB 11.4 hardened harness profile.
 [mysqld]
 log_warnings = 2
+port = 13307
 bind_address = 127.0.0.1
 require_secure_transport = ON
 ssl_cert = /harness-tls/server.crt

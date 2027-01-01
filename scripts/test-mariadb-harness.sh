@@ -84,7 +84,7 @@ write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full " 
 probe_tls() {
   echo "test-mariadb-harness: TLS probe inside hardened container"
   docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
-    mariadb -h127.0.0.1 -uroaguard_scan -p"${ROAGUARD_SCAN_PASSWORD}" \
+    mariadb -h127.0.0.1 -P13307 -uroaguard_scan -p"${ROAGUARD_SCAN_PASSWORD}" \
     --ssl-ca=/harness-tls/ca.pem -e "SELECT VERSION(); SHOW STATUS LIKE 'Ssl_cipher'; SHOW STATUS LIKE 'Ssl_version'" || true
   echo "test-mariadb-harness: openssl STARTTLS probe"
   printf 'Q\n' | openssl s_client -connect 127.0.0.1:13307 -starttls mysql \
