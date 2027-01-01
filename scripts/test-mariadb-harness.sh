@@ -39,10 +39,11 @@ openssl x509 -req -in "$TLS_DIR/server.csr" \
   -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
   -days 3650 -extfile "$TLS_DIR/server.ext" -out "$TLS_DIR/server.crt" >/dev/null 2>&1
 rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl"
-# MariaDB file-key-management encrypted key file (documented openssl enc
-# format; passphrase is file_key_management_filekey in hardened.cnf).
-printf '0123456789abcdef0123456789abcdef' >"$TLS_DIR/keyfile.plain"
-openssl enc -aes-256-cbc -md sha256 -salt -in "$TLS_DIR/keyfile.plain" -out "$TLS_DIR/keyfile.enc" -pass pass:harness-master-key >/dev/null 2>&1
+# MariaDB file-key-management encrypted key file. The plugin implements
+# legacy openssl EVP_BytesToKey with SHA1 (see plugin/file_key_management/
+# parser.cc), and plaintext lines are "<id>;<hex AES key>".
+printf '1;00112233445566778899AABBCCDDEEFF00112233445566778899AABBCCDDEEFF\n' >"$TLS_DIR/keyfile.plain"
+openssl enc -aes-256-cbc -md sha1 -salt -k "harness-master-key" -in "$TLS_DIR/keyfile.plain" -out "$TLS_DIR/keyfile.enc" >/dev/null 2>&1
 rm -f "$TLS_DIR/keyfile.plain"
 chmod 755 "$TLS_DIR"
 chmod 644 "$TLS_DIR"/*
