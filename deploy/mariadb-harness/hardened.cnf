@@ -3,7 +3,6 @@
 [mysqld]
 bind_address = 127.0.0.1
 require_secure_transport = ON
-ssl_ca = /harness-tls/ca.pem
 ssl_cert = /harness-tls/server.crt
 ssl_key = /harness-tls/server.key
 tls_version = TLSv1.2,TLSv1.3
