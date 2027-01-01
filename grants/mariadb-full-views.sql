@@ -28,7 +28,7 @@ CREATE SQL SECURITY DEFINER VIEW roaguard_meta.v_accounts AS
      AND User NOT IN ('root', 'mysql')) AS is_empty_auth,
     (JSON_UNQUOTE(JSON_EXTRACT(Priv, '$.authentication_string')) IS NOT NULL
      AND JSON_UNQUOTE(JSON_EXTRACT(Priv, '$.authentication_string')) NOT IN ('', 'invalid')) AS has_auth_string,
-    (JSON_EXTRACT(Priv, '$.account_locked') = CAST('true' AS JSON)) AS is_locked
+    (COALESCE(JSON_UNQUOTE(JSON_EXTRACT(Priv, '$.account_locked')), 'false') = 'true') AS is_locked
   FROM mysql.global_priv;
 
 CREATE USER 'roaguard_scan'@'<SCANNER_HOST>'
