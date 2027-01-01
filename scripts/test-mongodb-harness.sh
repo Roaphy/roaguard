@@ -138,8 +138,18 @@ def expect(report, check, want):
         sys.exit(1)
     print(f"ok: {check} = {got}")
 
+def detail(path, check):
+    data, _ = load(path)
+    for f in data["findings"]:
+        if f["check_id"] == check:
+            print(f"detail {path} {check}: {f}")
+
 dump_errors("hardened.json")
 dump_errors("weak.json")
+detail("hardened.json", "RG-MO-AUTH-001")
+detail("hardened.json", "RG-MO-AUTH-003")
+detail("hardened.json", "RG-MO-TLS-001")
+detail("weak.json", "RG-MO-AUTH-003")
 _, hardened = load("hardened.json")
 for check in ["RG-MO-AUTH-001", "RG-MO-AUTH-002", "RG-MO-AUTH-003", "RG-MO-AUTH-004", "RG-MO-TLS-001", "RG-MO-NET-001", "RG-MO-SEC-001", "RG-MO-SEC-002", "RG-MO-LIFE-001"]:
     expect(hardened, check, "PASS")
