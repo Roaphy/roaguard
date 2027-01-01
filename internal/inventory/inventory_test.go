@@ -251,8 +251,13 @@ func TestHarnessInventoryFilesParse(t *testing.T) {
 		if err != nil {
 			t.Fatalf("postgresql harness %s: %v", name, err)
 		}
-		if len(targets) != 1 || targets[0].Engine != "postgresql" {
-			t.Fatalf("postgresql harness %s targets = %+v", name, targets)
+		if len(targets) != 6 {
+			t.Fatalf("postgresql harness %s targets = %d, want 6", name, len(targets))
+		}
+		for _, target := range targets {
+			if target.Engine != "postgresql" || (target.Mode != core.ModeDefault && target.Mode != core.ModeFull) {
+				t.Fatalf("postgresql harness %s target = %+v", name, target)
+			}
 		}
 	}
 }
