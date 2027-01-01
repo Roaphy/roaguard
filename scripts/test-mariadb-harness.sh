@@ -115,6 +115,14 @@ run_scan() {
 # Exit codes 1 (FAIL findings) and 3 (ERROR) are expected outcomes; verify
 # through the JSON reports instead of the process exit code.
 probe_tls
+echo "test-mariadb-harness: driver TLS probe variants"
+ROAGUARD_MARIADB_LIVE=1 \
+ROAGUARD_MARIADB_HOST=127.0.0.1 \
+ROAGUARD_MARIADB_PORT=13307 \
+ROAGUARD_MARIADB_USER=roaguard_scan \
+ROAGUARD_MARIADB_PASSWORD="${ROAGUARD_SCAN_PASSWORD}" \
+ROAGUARD_MARIADB_CA="${TLS_DIR}/ca.pem" \
+  go test ./internal/collector/mariadb/ -run TestLiveTLSProbe -v -count=1 2>&1 | grep -E "probe |driver:|FAIL|ok " || true
 dump_aborted() {
   echo "test-mariadb-harness: aborted-connection diagnostics"
   docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
