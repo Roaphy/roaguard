@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { api } from './api';
 import { ErrorAlert, errorText } from './ui';
-import { IconArrowRight, IconLock, IconShield } from './icons';
+import { IconArrowRight, IconLock } from './icons';
 
 export default function AuthGate({
   setupRequired,
@@ -45,7 +45,7 @@ export default function AuthGate({
       <section className="auth-card">
         <div className="auth-brand">
           <span className="brand-mark brand-mark-lg">
-            <IconShield width={24} height={24} />
+            <img src="/favicon.svg" alt="" className="brand-icon" />
           </span>
           <div>
             <span className="eyebrow">RoaGuard · Security Ops</span>
