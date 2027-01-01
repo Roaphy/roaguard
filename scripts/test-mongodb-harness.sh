@@ -107,7 +107,7 @@ probe_users() {
     mongosh --quiet --tls --tlsCAFile /harness-tls/ca.pem \
     --tlsCertificateKeyFile /harness-tls/client.pem \
     -u roaguard_scan -p "$ROAGUARD_SCAN_PASSWORD" --authenticationDatabase admin \
-    --eval 'const r=db.getSiblingDB("admin").runCommand({usersInfo:{forAllDBs:true},showCredentials:false,showCustomData:false}); print("usersInfo ok="+r.ok+" count="+(r.users?r.users.length:"?")+" names="+(r.users?r.users.map(u=>u.user+"@"+u.db).join(","):"")); const a=db.getSiblingDB("admin").runCommand({usersInfo:"roaguard_scan",showCredentials:false,showCustomData:false}); print("byName ok="+a.ok+" count="+(a.users?a.users.length:"?"))' \
+    --eval 'const r=db.getSiblingDB("admin").runCommand({usersInfo:{forAllDBs:true},showCredentials:false,showCustomData:false}); print("usersInfo ok="+r.ok+" count="+(r.users?r.users.length:"?")+" names="+(r.users?r.users.map(u=>u.user+"@"+u.db).join(","):"")); const a=db.getSiblingDB("admin").runCommand({usersInfo:"roaguard_scan",showCredentials:false,showCustomData:false}); print("byName ok="+a.ok+" count="+(a.users?a.users.length:"?")); const c=db.getSiblingDB("admin").runCommand({getCmdLineOpts:1}); print("parsedOptions.security="+JSON.stringify(c.parsedOptions.security)); print("parsedOptions.net="+JSON.stringify(c.parsedOptions.net))' \
     127.0.0.1:27017/admin || true
 }
 
