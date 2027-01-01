@@ -1,0 +1,9 @@
+schema_version: 1
+allowed_hosts:
+  - localhost
+allowed_cidrs:
+  - 127.0.0.0/8
+allowed_ports:
+  - 13307
+  - 13308
+allow_loopback: true

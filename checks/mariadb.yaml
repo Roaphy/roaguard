@@ -1,0 +1,488 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in MariaDB 10.6/10.11/11.4/11.8/12.3 checks (M6a).
+# All claims are backed by docs/verification-ledger.md (MD-*/LIFE-MARIADB-*).
+# Default mode is zero-DDL: hash/Priv-JSON assertions exist only as Mode B
+# statements over roaguard_meta views that project booleans/plugin kind and
+# never expose raw Priv JSON or authentication strings.
+- id: RG-MD-AUTH-001
+  title: No enabled account has an empty authentication string
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE is_empty_auth = 1 AND is_locked = 0 LIMIT 100
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: An enabled MariaDB account with an empty authentication string can be accessed without a password.
+  remediation: Set a strong password for every enabled account (IDENTIFIED VIA mysql_native_password or ed25519 with a non-empty secret) or lock unused accounts.
+  evidence:
+  - account
+  ledger_ids:
+  - MD-10.11-T-GLOBAL_PRIV
+  - MD-11.4-T-GLOBAL_PRIV
+  - MD-11.8-T-GLOBAL_PRIV
+  references:
+  - https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-AUTH-002
+  title: No anonymous accounts
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE user_name = '' LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mariadb.mysql_user_view
+      sql: SELECT CONCAT(User, '@', Host) AS account FROM mysql.user WHERE User = '' LIMIT 100
+    projection:
+    - account
+  expected:
+    rows_none: true
+  rationale: Anonymous accounts allow connections without individual accountability.
+  remediation: Drop anonymous accounts and require named, authenticated users.
+  evidence:
+  - account
+  ledger_ids:
+  - MD-10.11-T-USER_VIEW
+  - MD-11.4-T-USER_VIEW
+  - MD-11.8-T-USER_VIEW
+  references:
+  - https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-AUTH-003
+  title: No accounts use the legacy mysql_old_password plugin
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - roaguard_meta.v_accounts
+      sql: SELECT account, plugin_kind FROM roaguard_meta.v_accounts WHERE plugin_kind = 'mysql_old_password' LIMIT 100
+    - id: default
+      mode: any
+      requires:
+      - mariadb.mysql_user_view
+      sql: SELECT CONCAT(User, '@', Host) AS account, plugin AS plugin_kind FROM mysql.user WHERE plugin = 'mysql_old_password' LIMIT 100
+    projection:
+    - account
+    - plugin_kind
+  expected:
+    rows_none: true
+  rationale: mysql_old_password uses a weak legacy hash and is the default only when old_passwords=1.
+  remediation: Migrate every account to mysql_native_password or ed25519 and keep old_passwords=0.
+  evidence:
+  - account
+  - plugin_kind
+  ledger_ids:
+  - MD-10.11-V-OLD_PASSWORDS
+  - MD-11.4-V-OLD_PASSWORDS
+  - MD-11.8-V-OLD_PASSWORDS
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-TLS-001
+  title: Require secure transport
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'require_secure_transport'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Unencrypted MariaDB connections can expose credentials and query data in transit.
+  remediation: Set require_secure_transport=ON with valid TLS certificates (manual SSL pre-11.4; zero-configuration SSL instrumentation from 11.4).
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-REQUIRE_SECURE_TRANSPORT
+  - MD-11.4-V-REQUIRE_SECURE_TRANSPORT
+  - MD-11.8-V-REQUIRE_SECURE_TRANSPORT
+  references:
+  - https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/zero-configuration-ssl
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-TLS-002
+  title: TLS is enabled (have_ssl YES, pre-11.4 manual SSL)
+  engine: mariadb
+  version_range: '>=10.6.0 <11.4.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'have_ssl'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'YES'
+  rationale: Before MariaDB 11.4, TLS had to be configured manually; have_ssl=DISABLED means the server cannot encrypt client connections.
+  remediation: Configure ssl_cert, ssl_key, and ssl_ca (or ssl_capath) and restart the server.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-HAVE_SSL
+  references:
+  - https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/ssltls-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-TLS-003
+  title: TLS is enabled by default (11.4+ zero-configuration SSL)
+  engine: mariadb
+  version_range: '>=11.4.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'have_ssl'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'YES'
+  rationale: MariaDB 11.4+ enables TLS automatically with an in-memory self-signed certificate (zero-configuration SSL); have_ssl != YES means TLS was disabled (--disable-ssl).
+  remediation: Remove --disable-ssl; for CA-verified deployments configure ssl_cert/ssl_key/ssl_ca explicitly.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-11.4-V-HAVE_SSL
+  - MD-11.8-V-HAVE_SSL
+  - MD-12.3-V-HAVE_SSL
+  references:
+  - https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/zero-configuration-ssl
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-TLS-004
+  title: tls_version allows only TLS 1.2 and TLS 1.3
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'tls_version'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    subset_of: ${params.allowed_tls_versions}
+  rationale: Ancient TLS protocol versions have known cryptographic weaknesses.
+  remediation: Set tls_version=TLSv1.2,TLSv1.3 and remove legacy protocol versions.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-TLS_VERSION
+  - MD-11.4-V-TLS_VERSION
+  - MD-11.8-V-TLS_VERSION
+  references:
+  - https://mariadb.com/docs/server/security/encryption/data-in-transit-encryption/ssltls-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+  params:
+    allowed_tls_versions:
+    - TLSv1.2
+    - TLSv1.3
+- id: RG-MD-NET-001
+  title: bind_address is not wildcard unless allowlisted
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'bind_address'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    in: ${params.allowed_bind_addresses}
+  rationale: A wildcard listening address exposes MariaDB on every network interface.
+  remediation: Bind MariaDB to loopback or specific management addresses, or explicitly allow an address in params.allowed_bind_addresses.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-BIND_ADDRESS
+  - MD-11.4-V-BIND_ADDRESS
+  - MD-11.8-V-BIND_ADDRESS
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+  params:
+    allowed_bind_addresses:
+    - 127.0.0.1
+    - localhost
+    - ::1
+- id: RG-MD-NET-002
+  title: skip_name_resolve is ON
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: low
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'skip_name_resolve'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Reverse DNS lookups can be abused for host-name based account spoofing and add connection latency.
+  remediation: Set skip_name_resolve=ON and use IP-based account hosts in the server configuration.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-SKIP_NAME_RESOLVE
+  - MD-11.4-V-SKIP_NAME_RESOLVE
+  - MD-11.8-V-SKIP_NAME_RESOLVE
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-PRIV-001
+  title: local_infile is OFF
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'local_infile'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'OFF'
+  rationale: MariaDB defaults local_infile to ON, allowing clients to ask the server to read local client files.
+  remediation: Set local_infile=OFF (and --disable-local-infile on clients that do not need it).
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-LOCAL_INFILE
+  - MD-11.4-V-LOCAL_INFILE
+  - MD-11.8-V-LOCAL_INFILE
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-PRIV-002
+  title: secure_file_priv is not empty
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'secure_file_priv'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    ne: ''
+  rationale: In MariaDB an empty secure_file_priv means LOAD DATA / SELECT ... INTO / LOAD_FILE can access any file the server account can read.
+  remediation: Set secure_file_priv to a dedicated directory or NULL where file operations are not needed.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-SECURE_FILE_PRIV
+  - MD-11.4-V-SECURE_FILE_PRIV
+  - MD-11.8-V-SECURE_FILE_PRIV
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-AUDIT-001
+  title: general_log is OFF
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'general_log'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'OFF'
+  rationale: The general query log records every statement (including secrets) by default to a file.
+  remediation: Disable general_log outside short debugging windows and protect the log file if ever enabled.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-GENERAL_LOG
+  - MD-11.4-V-GENERAL_LOG
+  - MD-11.8-V-GENERAL_LOG
+  references:
+  - https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-ENC-001
+  title: InnoDB tables are encrypted at rest
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: medium
+  domain: encryption
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: SHOW VARIABLES LIKE 'innodb_encrypt_tables'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'ON'
+  rationale: Without encryption-at-rest, database files disclose full contents to anyone with filesystem or backup access.
+  remediation: Configure file key management and set innodb_encrypt_tables=ON (then recreate or rebuild tables).
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MD-10.11-V-INNODB_ENCRYPT_TABLES
+  - MD-11.4-V-INNODB_ENCRYPT_TABLES
+  - MD-11.8-V-INNODB_ENCRYPT_TABLES
+  references:
+  - https://mariadb.com/docs/server/reference/data-at-rest-encryption
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-MD-LIFE-001
+  title: Release line is within vendor support
+  engine: mariadb
+  version_range: '>=10.6.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported MariaDB release lines no longer receive security fixes from the MariaDB Foundation.
+  remediation: Upgrade to a supported MariaDB LTS release line (10.11, 11.4, 11.8, or 12.3).
+  ledger_ids:
+  - LIFE-MARIADB-10.6
+  - LIFE-MARIADB-10.11
+  - LIFE-MARIADB-11.4
+  - LIFE-MARIADB-11.8
+  - LIFE-MARIADB-12.3
+  references:
+  - https://mariadb.org/about/#maintenance-policy
+  verified:
+    status: verified
+    source: MariaDB server source branches and M6a verification ledger
+    checked: '2027-01-01'

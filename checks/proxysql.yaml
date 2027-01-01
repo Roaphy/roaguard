@@ -1,0 +1,246 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in ProxySQL 3.x checks (M6a, two-tier credentials).
+# Default-mode (stats credentials) checks read only stats/monitor schemas.
+# Config-table checks exist solely as Mode B (full) statements: in default
+# mode they evaluate MANUAL, and in full mode they use server-side boolean
+# predicates that project variable_name/username only — credential values
+# are never selected into evidence.
+- id: RG-PX-TLS-001
+  title: ProxySQL server TLS certificate is not expiring within 30 days
+  engine: proxysql
+  version_range: '>=3.0.7'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: default
+      mode: any
+      requires:
+      - proxysql.stats_tls_certificates
+      sql: SELECT cert_type AS cert FROM stats.stats_tls_certificates WHERE cert_type = 'server' AND (days_until_expiry IS NULL OR days_until_expiry < 30) LIMIT 100
+    projection:
+    - cert
+  expected:
+    rows_none: true
+  rationale: An expired ProxySQL TLS certificate breaks encrypted backend/client connections and encourages unsafe fallbacks.
+  remediation: Renew the ProxySQL server certificate, place it on disk, and run PROXYSQL RELOAD TLS.
+  evidence:
+  - cert
+  ledger_ids:
+  - PX-3X-STATS-TLS-CERTIFICATES
+  references:
+  - https://proxysql.com/documentation/the-admin-schemas/stats/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-TLS-002
+  title: ProxySQL CA certificate is not expiring within 30 days
+  engine: proxysql
+  version_range: '>=3.0.7'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: default
+      mode: any
+      requires:
+      - proxysql.stats_tls_certificates
+      sql: SELECT cert_type AS cert FROM stats.stats_tls_certificates WHERE cert_type = 'ca' AND (days_until_expiry IS NULL OR days_until_expiry < 30) LIMIT 100
+    projection:
+    - cert
+  expected:
+    rows_none: true
+  rationale: An expired ProxySQL CA certificate breaks certificate verification for TLS clients and backends.
+  remediation: Renew the ProxySQL CA certificate, place it on disk, and run PROXYSQL RELOAD TLS.
+  evidence:
+  - cert
+  ledger_ids:
+  - PX-3X-STATS-TLS-CERTIFICATES
+  references:
+  - https://proxysql.com/documentation/the-admin-schemas/stats/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-AUTH-001
+  title: ProxySQL admin credentials are not the factory default
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - proxysql.main_global_variables
+      sql: SELECT variable_name FROM main.global_variables WHERE variable_name = 'admin-admin_credentials' AND variable_value LIKE '%admin:admin%' LIMIT 100
+    projection:
+    - variable_name
+  expected:
+    rows_none: true
+  rationale: The factory-default admin:admin credential grants read-write control of the whole proxy (routing, users, query rules) to anyone who can reach port 6032.
+  remediation: Set a dedicated non-default credential (ideally a named scanner account distinct from interactive admins), LOAD ADMIN VARIABLES TO RUNTIME, and restrict 6032 reachability.
+  evidence:
+  - variable_name
+  ledger_ids:
+  - PX-3X-ADMIN-CREDS-READWRITE
+  - PX-3X-T-MAIN-GLOBAL_VARIABLES
+  references:
+  - https://proxysql.com/documentation/global-variables/admin-variables/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-AUTH-002
+  title: ProxySQL stats credentials are not the factory default
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - proxysql.main_global_variables
+      sql: SELECT variable_name FROM main.global_variables WHERE variable_name = 'admin-stats_credentials' AND variable_value LIKE '%stats:stats%' LIMIT 100
+    projection:
+    - variable_name
+  expected:
+    rows_none: true
+  rationale: The factory-default stats:stats credential exposes runtime statistics and monitoring data to anyone who can reach port 6032.
+  remediation: Set a dedicated non-default stats credential, LOAD ADMIN VARIABLES TO RUNTIME, and SAVE to disk.
+  evidence:
+  - variable_name
+  ledger_ids:
+  - PX-3X-ADMIN-STATS-READONLY
+  - PX-3X-T-MAIN-GLOBAL_VARIABLES
+  references:
+  - https://proxysql.com/documentation/global-variables/admin-variables/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-AUTH-003
+  title: No ProxySQL frontend users store plaintext passwords
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - proxysql.main_mysql_users
+      sql: SELECT username FROM main.mysql_users WHERE password IS NOT NULL AND password <> '' LIMIT 100
+    projection:
+    - username
+  expected:
+    rows_none: true
+  rationale: ProxySQL mysql_users passwords are stored in plaintext in the disk SQLite database; leaked config files disclose every frontend credential.
+  remediation: Migrate frontend users to hashed_password (SHA-256) and remove plaintext password values, then SAVE MYSQL USERS TO DISK.
+  evidence:
+  - username
+  ledger_ids:
+  - PX-3X-T-MAIN-MYSQL_USERS
+  references:
+  - https://proxysql.com/documentation/the-admin-schemas/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-NET-001
+  title: ProxySQL admin interface does not listen on the wildcard address
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - proxysql.main_global_variables
+      sql: SELECT variable_name FROM main.global_variables WHERE variable_name = 'admin-mysql_ifaces' AND variable_value LIKE '0.0.0.0:%' LIMIT 100
+    projection:
+    - variable_name
+  expected:
+    rows_none: true
+  rationale: The factory-default admin listener 0.0.0.0:6032 exposes the read-write admin surface on every interface.
+  remediation: Bind admin-mysql_ifaces to loopback or a management address and additionally firewall port 6032.
+  evidence:
+  - variable_name
+  ledger_ids:
+  - PX-3X-T-MAIN-GLOBAL_VARIABLES
+  references:
+  - https://proxysql.com/documentation/global-variables/admin-variables/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-MON-001
+  title: ProxySQL monitor backend password is not the factory default
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - proxysql.main_global_variables
+      sql: SELECT variable_name FROM main.global_variables WHERE variable_name = 'mysql-monitor_password' AND variable_value = 'monitor' LIMIT 100
+    projection:
+    - variable_name
+  expected:
+    rows_none: true
+  rationale: The default monitor:monitor backend credential is a well-known password that also matches the ProxySQL monitor account pattern on backends.
+  remediation: Set a dedicated non-default mysql-monitor_password and LOAD MYSQL VARIABLES TO RUNTIME.
+  evidence:
+  - variable_name
+  ledger_ids:
+  - PX-3X-T-MAIN-GLOBAL_VARIABLES
+  references:
+  - https://proxysql.com/documentation/global-variables/admin-variables/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'
+- id: RG-PX-LIFE-001
+  title: Release line is within vendor support
+  engine: proxysql
+  version_range: '>=3.0.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported ProxySQL release lines no longer receive security fixes from the vendor.
+  remediation: Upgrade to a supported ProxySQL 3.0-series release (or the vendor's current LTS line).
+  ledger_ids:
+  - PX-3X-VERSION-INTERCEPT
+  references:
+  - https://proxysql.com/documentation/releases/
+  verified:
+    status: verified
+    source: ProxySQL v3.0 source and M6a verification ledger
+    checked: '2027-01-01'

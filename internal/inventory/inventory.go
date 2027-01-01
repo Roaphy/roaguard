@@ -35,6 +35,8 @@ var allowedEngines = map[string]bool{
 var allowedFlavors = map[string]map[string]bool{
 	"mysql":      {"mysql": true, "percona": true, "pxc": true},
 	"postgresql": {"postgresql": true},
+	"mariadb":    {"mariadb": true},
+	"proxysql":   {},
 }
 
 // TLSConfig mirrors the tls block in schemas/targets.schema.json.

@@ -37,7 +37,7 @@ func Load(ctx context.Context, repo store.Repository, scanID string) (core.ScanR
 	if findings == nil {
 		findings = []core.Finding{}
 	}
-	return core.ScanResult{
+	result := core.ScanResult{
 		SchemaVersion:           core.SchemaVersion,
 		RoaguardVersion:         rec.RoaguardVersion,
 		ScanID:                  rec.ScanID,
@@ -48,7 +48,16 @@ func Load(ctx context.Context, repo store.Repository, scanID string) (core.ScanR
 		ScanDigestSHA256:        rec.ScanDigestSHA256,
 		Targets:                 targets,
 		Findings:                findings,
-	}, nil
+	}
+	// Re-derive the read-write credential stamp from stored target modes so
+	// CLI/API re-renders of a full-mode ProxySQL scan stay identical.
+	for _, t := range targets {
+		if t.Engine == "proxysql" && t.Mode == core.ModeFull {
+			result.ReadWriteCredentialWarning = core.ReadWriteCredentialWarningText
+			break
+		}
+	}
+	return result, nil
 }
 
 // ContentType returns the MIME type for a report format.

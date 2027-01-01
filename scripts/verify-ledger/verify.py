@@ -35,6 +35,11 @@ REPOS = {  # key -> (owner/repo, ref)
     "pg17": ("postgres/postgres", "REL_17_STABLE"),
     "pg18": ("postgres/postgres", "REL_18_STABLE"),
     "pg19": ("postgres/postgres", "REL_19_STABLE"),
+    "md1011": ("MariaDB/server", "10.11"),
+    "md114": ("MariaDB/server", "11.4"),
+    "md118": ("MariaDB/server", "11.8"),
+    "md123": ("MariaDB/server", "12.3"),
+    "px30": ("sysown/proxysql", "v3.0"),
 }
 GH_FILES = {
     "my80": [
@@ -83,6 +88,11 @@ GH_FILES = {
     "pg17": ["src/backend/catalog/system_views.sql"],
     "pg18": ["src/backend/catalog/system_views.sql"],
     "pg19": ["src/backend/catalog/system_views.sql", "src/include/catalog/pg_proc.dat"],
+    "md1011": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mysql_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
+    "md114": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mariadb_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
+    "md118": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mariadb_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
+    "md123": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mariadb_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
+    "px30": ["lib/Admin_Handler.cpp", "lib/ProxySQL_Admin.cpp"],
 }
 PG = "https://www.postgresql.org/docs/"
 PG_VERSIONS = ("15", "16", "17", "18", "19")
@@ -133,6 +143,8 @@ DOCS.update({
     "ps/keyring-encrypted-file": D + "percona-server/8.4/use-percona-keyring-encrypted-file.html",
     "percona/lifecycle": "https://www.percona.com/services/policies/percona-software-support-lifecycle",
     "eol/mysql": "https://endoflife.date/api/mysql.json",
+    "eol/mariadb": "https://endoflife.date/api/mariadb.json",
+    "px/admin-variables": "https://proxysql.com/documentation/global-variables/admin-variables/",
     "eol/postgresql": "https://endoflife.date/api/postgresql.json",
     "go/modernc-sqlite-latest": "https://proxy.golang.org/modernc.org/sqlite/@latest",
     "go/modernc-sqlite-license": "https://gitlab.com/cznic/sqlite/-/raw/master/LICENSE",
@@ -690,6 +702,41 @@ claim(
     [grep("go/modernc-sqlite-license", r"(?is)Redistribution and use in source and binary forms")],
     "storage",
 )
+
+
+# ---- MariaDB 10.11 / 11.4 / 11.8 / 12.3 (M6a) -----------------------------
+MD_MANUAL = "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+for v, k in (("10.11", "md1011"), ("11.4", "md114"), ("11.8", "md118"), ("12.3", "md123")):
+    tables = "scripts/mariadb_system_tables.sql" if v != "10.11" else "scripts/mysql_system_tables.sql"
+    claim(f"MD-{v}-V-REQUIRE_SECURE_TRANSPORT", "mariadb", v, "require_secure_transport exists (default OFF)", [MD_MANUAL], [grep(GH(k, SV), r'"require_secure_transport"|Sys_require_secure_transport')], "tls")
+    claim(f"MD-{v}-V-LOCAL_INFILE", "mariadb", v, "local_infile exists with DEFAULT(TRUE) (ON)", [MD_MANUAL], [grep(GH(k, SV), r'"local_infile"[\s\S]{0,220}DEFAULT\(TRUE\)')], "privileges")
+    claim(f"MD-{v}-V-SKIP_NAME_RESOLVE", "mariadb", v, "skip_name_resolve exists", [MD_MANUAL], [grep(GH(k, SV), r'"skip_name_resolve"')], "network")
+    claim(f"MD-{v}-V-BIND_ADDRESS", "mariadb", v, "bind_address exists", [MD_MANUAL], [grep(GH(k, SV), r'"bind_address"')], "network")
+    claim(f"MD-{v}-V-GENERAL_LOG", "mariadb", v, "general_log exists", [MD_MANUAL], [grep(GH(k, SV), r'general_log')], "auditing")
+    claim(f"MD-{v}-V-SECURE_FILE_PRIV", "mariadb", v, "secure_file_priv exists (empty default = unrestricted)", [MD_MANUAL], [grep(GH(k, "sql/mysqld.cc"), r'opt_secure_file_priv')], "privileges")
+    claim(f"MD-{v}-V-OLD_PASSWORDS", "mariadb", v, "old_passwords exists (legacy mysql_old_password default selection)", [MD_MANUAL], [grep(GH(k, SV), r'"old_passwords"')], "authentication")
+    claim(f"MD-{v}-V-HAVE_SSL", "mariadb", v, "have_ssl status variable exists", [MD_MANUAL], [grep(GH(k, "sql/mysqld.cc"), r'have_ssl')], "tls")
+    claim(f"MD-{v}-V-INNODB_ENCRYPT_TABLES", "mariadb", v, "innodb_encrypt_tables exists", [MD_MANUAL], [grep(GH(k, "storage/innobase/handler/ha_innodb.cc"), r'innodb_encrypt_tables')], "encryption")
+    claim(f"MD-{v}-V-TLS_VERSION", "mariadb", v, "tls_version system variable exists", [MD_MANUAL], [grep(GH(k, SV), r'"tls_version"')], "tls")
+    claim(f"MD-{v}-T-GLOBAL_PRIV", "mariadb", v, "mysql.global_priv stores privileges as Priv JSON with Host/User keys", ["https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"], [cols(GH(k, tables), "global_priv", ["Host", "User", "Priv"])], "privileges", note="Mode B views project boolean/plugin metadata from Priv JSON only; raw Priv is never selected into evidence.")
+    claim(f"MD-{v}-T-USER_VIEW", "mariadb", v, "mysql.user is a VIEW over mysql.global_priv (alternative auth plugins live in Priv JSON, not view columns)", ["https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"], [grep(GH(k, tables), r'VIEW IF NOT EXISTS user AS SELECT'), grep(GH(k, tables), r'FROM global_priv')], "privileges")
+
+claim("LIFE-MARIADB-10.6", "mariadb", "10.6", "MariaDB 10.6 Community EOL 2026-07-06", ["https://mariadb.org"], [jeol("eol/mariadb", "10.6")], "lifecycle", note="Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).")
+claim("LIFE-MARIADB-10.11", "mariadb", "10.11", "MariaDB 10.11 LTS Community EOL 2028-02-16", ["https://mariadb.org"], [jeol("eol/mariadb", "10.11")], "lifecycle", note="Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).")
+claim("LIFE-MARIADB-11.4", "mariadb", "11.4", "MariaDB 11.4 LTS Community EOL 2029-05-29", ["https://mariadb.org"], [jeol("eol/mariadb", "11.4")], "lifecycle", note="Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).")
+claim("LIFE-MARIADB-11.8", "mariadb", "11.8", "MariaDB 11.8 LTS Community EOL 2028-06-04", ["https://mariadb.org"], [jeol("eol/mariadb", "11.8")], "lifecycle", note="Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).")
+claim("LIFE-MARIADB-12.3", "mariadb", "12.3", "MariaDB 12.3 LTS Community maintenance until 2029-06-12", ["https://mariadb.org"], [jeol("eol/mariadb", "12.3")], "lifecycle", note="Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).")
+
+# ---- ProxySQL 3.x (M6a) ----------------------------------------------------
+claim("PX-3X-ADMIN-STATS-READONLY", "proxysql", "3.0", "admin-stats_credentials are read-only (stats/monitor tables only; config tables not visible)", ["https://proxysql.com/documentation/global-variables/admin-variables/"], [grep("px/admin-variables", r'admin-stats_credentials'), grep("px/admin-variables", r'read-only')], "authentication")
+claim("PX-3X-ADMIN-CREDS-READWRITE", "proxysql", "3.0", "admin-admin_credentials authenticate with read-write rights to the admin interface", ["https://proxysql.com/documentation/global-variables/admin-variables/"], [grep("px/admin-variables", r'admin-admin_credentials'), grep("px/admin-variables", r'read-write')], "authentication")
+claim("PX-3X-VERSION-INTERCEPT", "proxysql", "3.0", "Admin handler intercepts SELECT version() and returns the real ProxySQL version (handshake version is emulated)", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/Admin_Handler.cpp"), r'SELECT version\(\)')], "tls")
+claim("PX-3X-STATS-TLS-CERTIFICATES", "proxysql", "3.0", "stats.stats_tls_certificates table exists (3.0.7+) with certificate validity metadata", ["https://proxysql.com/documentation/the-admin-schemas/stats/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'stats_tls_certificates')], "tls")
+claim("PX-3X-STATS-PROXYSQL-GLOBAL", "proxysql", "3.0", "stats.stats_proxysql_global table exists (3.0.7+) with proxy-level metrics", ["https://proxysql.com/documentation/the-admin-schemas/stats/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'stats_proxysql_global')], "tls")
+claim("PX-3X-ADMIN-SQLITE", "proxysql", "3.0", "Admin interface is backed by embedded SQLite3 (main/disk/stats/monitor schemas)", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/Admin_Handler.cpp"), r'[Ss]qlite3')], "authentication")
+claim("PX-3X-T-MAIN-GLOBAL_VARIABLES", "proxysql", "3.0", "main.global_variables holds admin/mysql variables (admin credentials, ifaces, monitor credentials)", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'global_variables')], "authentication")
+claim("PX-3X-T-MAIN-MYSQL_USERS", "proxysql", "3.0", "main.mysql_users holds frontend users including password columns", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'mysql_users')], "authentication")
+claim("PX-3X-T-STATS-MYSQL-GLOBAL", "proxysql", "3.0", "stats.stats_mysql_global holds proxy runtime counters", ["https://proxysql.com/documentation/the-admin-schemas/stats/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'stats_mysql_global')], "network")
 
 
 # ---------------------------------------------------------------- evaluator

@@ -143,6 +143,14 @@ func (s *Server) validateTargetInput(in *targetInput) error {
 		if in.Flavor != "" && in.Flavor != "postgresql" {
 			return fmt.Errorf("flavor %q is not valid for postgresql", in.Flavor)
 		}
+	case "mariadb":
+		if in.Flavor != "" && in.Flavor != "mariadb" {
+			return fmt.Errorf("flavor %q is not valid for mariadb", in.Flavor)
+		}
+	case "proxysql":
+		if in.Flavor != "" {
+			return fmt.Errorf("flavor %q is not valid for proxysql", in.Flavor)
+		}
 	}
 	if strings.TrimSpace(in.Host) == "" {
 		return fmt.Errorf("host is required")

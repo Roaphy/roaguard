@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-29",
+  "generated": "2027-01-01",
   "source_commits": {
     "my80": "9fc8d60003b4eee32767c1e30942f222c3508c31",
     "my84": "14f6f5119f993f74a8514352108d9337182d5be5",
@@ -9,7 +9,12 @@
     "pg16": "18469ae5670f97c541300106c53838db38688544",
     "pg17": "2ea5dd3ba0d7e7c01a352c0debd18e2d45341a55",
     "pg18": "ff95c7685c2521c7d8ae1c3d53f16c751f0b64a7",
-    "pg19": "29f725a64cefb7f3e9b36719644a46c6f5ad6a1c"
+    "pg19": "29f725a64cefb7f3e9b36719644a46c6f5ad6a1c",
+    "md1011": "6db4f9b209b28d3ba264b3f7d83dadce28fbc5f3",
+    "md114": "f4f667ffa412a22f88381f2836e1b88c0986e388",
+    "md118": "c9da21c7d793ac5adefe38f701c68ee225355ea6",
+    "md123": "b9893a8f916631bd985885ecbfcc6fb8f0e94a8c",
+    "px30": "663aed3cc86c06f29264ead28c62826cb1dc7777"
   },
   "claims": [
     {
@@ -3166,6 +3171,812 @@
       "note": "",
       "status": "VERIFIED",
       "evidence": "s. All rights reserved. Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following condit"
+    },
+    {
+      "id": "MD-10.11-V-REQUIRE_SECURE_TRANSPORT",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "require_secure_transport exists (default OFF)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "} static Sys_var_mybool Sys_require_secure_transport( \"require_secure_transport\", \"When this option is enabled, connections atte"
+    },
+    {
+      "id": "MD-10.11-V-LOCAL_INFILE",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "local_infile exists with DEFAULT(TRUE) (ON)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_local_infile( \"local_infile\", \"Enable LOAD DATA LOCAL INFILE\", GLOBAL_VAR(opt_local_infile), CMD_LINE(OPT_ARG), DEFAULT(TRUE)); static Sys_var_ulong Sys_lock_wait_timeout( \"lock_wait_tim"
+    },
+    {
+      "id": "MD-10.11-V-SKIP_NAME_RESOLVE",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "skip_name_resolve exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "kip_name_resolve( \"skip_name_resolve\", \"Don't resolve hostnames. All hostnames are IP's or 'localhost'.\","
+    },
+    {
+      "id": "MD-10.11-V-BIND_ADDRESS",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "bind_address exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_my_bind_addr( \"bind_address\", \"IP address to bind to. Several addresses may be \" \"specified, separate"
+    },
+    {
+      "id": "MD-10.11-V-GENERAL_LOG",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "general_log exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "auditing",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "se; } static void reopen_general_log(char* name) { logger.get_log_file_handler()->close(0); logger.get_log_file_"
+    },
+    {
+      "id": "MD-10.11-V-SECURE_FILE_PRIV",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "secure_file_priv exists (empty default = unrestricted)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "; READ_ONLY_SYSVAR char* opt_secure_file_priv; READ_ONLY_SYSVAR my_bool lower_case_file_system; READ_ONLY_SYSVAR my_bool opt_"
+    },
+    {
+      "id": "MD-10.11-V-OLD_PASSWORDS",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "old_passwords exists (legacy mysql_old_password default selection)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ys_old_passwords( \"old_passwords\", \"Use old password encryption method (needed for 4.0 and older clients)\""
+    },
+    {
+      "id": "MD-10.11-V-HAVE_SSL",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "have_ssl status variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_SYSVAR SHOW_COMP_OPTION have_ssl; READ_ONLY_SYSVAR SHOW_COMP_OPTION have_symlink; READ_ONLY_SYSVAR SHOW_COMP_OPT"
+    },
+    {
+      "id": "MD-10.11-V-INNODB_ENCRYPT_TABLES",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "innodb_encrypt_tables exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "encryption",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_HOLE(1, 0); static int innodb_encrypt_tables_validate( /*==================================*/ THD* thd, /*!< in: thread"
+    },
+    {
+      "id": "MD-10.11-V-TLS_VERSION",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "tls_version system variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_tls_version( \"tls_version\", \"TLS protocol version for secure connections.\", READ_ONLY GLOBAL"
+    },
+    {
+      "id": "MD-10.11-T-GLOBAL_PRIV",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "mysql.global_priv stores privileges as Priv JSON with Host/User keys",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "Mode B views project boolean/plugin metadata from Priv JSON only; raw Priv is never selected into evidence.",
+      "status": "VERIFIED",
+      "evidence": "all 3 columns present in global_priv"
+    },
+    {
+      "id": "MD-10.11-T-USER_VIEW",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "mysql.user is a VIEW over mysql.global_priv (alternative auth plugins live in Priv JSON, not view columns)",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "st' SQL SECURITY DEFINER VIEW IF NOT EXISTS user AS SELECT Host, User, IF(JSON_VALUE(Priv, '$.plugin') IN ('mysql_native_password',"
+    },
+    {
+      "id": "MD-11.4-V-REQUIRE_SECURE_TRANSPORT",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "require_secure_transport exists (default OFF)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "} static Sys_var_mybool Sys_require_secure_transport( \"require_secure_transport\", \"When this option is enabled, connections atte"
+    },
+    {
+      "id": "MD-11.4-V-LOCAL_INFILE",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "local_infile exists with DEFAULT(TRUE) (ON)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_local_infile( \"local_infile\", \"Enable LOAD DATA LOCAL INFILE\", GLOBAL_VAR(opt_local_infile), CMD_LINE(OPT_ARG), DEFAULT(TRUE)); static Sys_var_ulong Sys_lock_wait_timeout( \"lock_wait_tim"
+    },
+    {
+      "id": "MD-11.4-V-SKIP_NAME_RESOLVE",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "skip_name_resolve exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "kip_name_resolve( \"skip_name_resolve\", \"Don't resolve hostnames. All hostnames are IP's or 'localhost'.\","
+    },
+    {
+      "id": "MD-11.4-V-BIND_ADDRESS",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "bind_address exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_my_bind_addr( \"bind_address\", \"IP address to bind to. Several addresses may be \" \"specified, separate"
+    },
+    {
+      "id": "MD-11.4-V-GENERAL_LOG",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "general_log exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "auditing",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "se; } static void reopen_general_log(char* name) { logger.get_log_file_handler()->close(0); logger.get_log_file_"
+    },
+    {
+      "id": "MD-11.4-V-SECURE_FILE_PRIV",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "secure_file_priv exists (empty default = unrestricted)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "; READ_ONLY_SYSVAR char* opt_secure_file_priv; READ_ONLY_SYSVAR my_bool lower_case_file_system; READ_ONLY_SYSVAR my_bool opt_"
+    },
+    {
+      "id": "MD-11.4-V-OLD_PASSWORDS",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "old_passwords exists (legacy mysql_old_password default selection)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ys_old_passwords( \"old_passwords\", \"Use old password encryption method (needed for 4.0 and older clients)\""
+    },
+    {
+      "id": "MD-11.4-V-HAVE_SSL",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "have_ssl status variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_SYSVAR SHOW_COMP_OPTION have_ssl; READ_ONLY_SYSVAR SHOW_COMP_OPTION have_symlink; READ_ONLY_SYSVAR SHOW_COMP_OPT"
+    },
+    {
+      "id": "MD-11.4-V-INNODB_ENCRYPT_TABLES",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "innodb_encrypt_tables exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "encryption",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_HOLE(1, 0); static int innodb_encrypt_tables_validate( /*==================================*/ THD* thd, /*!< in: thread"
+    },
+    {
+      "id": "MD-11.4-V-TLS_VERSION",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "tls_version system variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_tls_version( \"tls_version\", \"TLS protocol version for secure connections.\", READ_ONLY GLOBAL"
+    },
+    {
+      "id": "MD-11.4-T-GLOBAL_PRIV",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "mysql.global_priv stores privileges as Priv JSON with Host/User keys",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "Mode B views project boolean/plugin metadata from Priv JSON only; raw Priv is never selected into evidence.",
+      "status": "VERIFIED",
+      "evidence": "all 3 columns present in global_priv"
+    },
+    {
+      "id": "MD-11.4-T-USER_VIEW",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "mysql.user is a VIEW over mysql.global_priv (alternative auth plugins live in Priv JSON, not view columns)",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "st' SQL SECURITY DEFINER VIEW IF NOT EXISTS user AS SELECT Host, User, IF(JSON_VALUE(Priv, '$.plugin') IN ('mysql_native_password',"
+    },
+    {
+      "id": "MD-11.8-V-REQUIRE_SECURE_TRANSPORT",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "require_secure_transport exists (default OFF)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "} static Sys_var_mybool Sys_require_secure_transport( \"require_secure_transport\", \"When this option is enabled, connections atte"
+    },
+    {
+      "id": "MD-11.8-V-LOCAL_INFILE",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "local_infile exists with DEFAULT(TRUE) (ON)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_local_infile( \"local_infile\", \"Enable LOAD DATA LOCAL INFILE\", GLOBAL_VAR(opt_local_infile), CMD_LINE(OPT_ARG), DEFAULT(TRUE)); static Sys_var_ulong Sys_lock_wait_timeout( \"lock_wait_tim"
+    },
+    {
+      "id": "MD-11.8-V-SKIP_NAME_RESOLVE",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "skip_name_resolve exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "kip_name_resolve( \"skip_name_resolve\", \"Don't resolve hostnames. All hostnames are IP's or 'localhost'\","
+    },
+    {
+      "id": "MD-11.8-V-BIND_ADDRESS",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "bind_address exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_my_bind_addr( \"bind_address\", \"IP address to bind to. Several addresses may be \" \"specified, separate"
+    },
+    {
+      "id": "MD-11.8-V-GENERAL_LOG",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "general_log exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "auditing",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "se; } static void reopen_general_log(char* name) { logger.get_log_file_handler()->close(0); logger.get_log_file_"
+    },
+    {
+      "id": "MD-11.8-V-SECURE_FILE_PRIV",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "secure_file_priv exists (empty default = unrestricted)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "; READ_ONLY_SYSVAR char* opt_secure_file_priv; READ_ONLY_SYSVAR my_bool lower_case_file_system; READ_ONLY_SYSVAR my_bool opt_"
+    },
+    {
+      "id": "MD-11.8-V-OLD_PASSWORDS",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "old_passwords exists (legacy mysql_old_password default selection)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ys_old_passwords( \"old_passwords\", \"Use old password encryption method (needed for 4.0 and older clients)\""
+    },
+    {
+      "id": "MD-11.8-V-HAVE_SSL",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "have_ssl status variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_SYSVAR SHOW_COMP_OPTION have_ssl; READ_ONLY_SYSVAR SHOW_COMP_OPTION have_symlink; READ_ONLY_SYSVAR SHOW_COMP_OPT"
+    },
+    {
+      "id": "MD-11.8-V-INNODB_ENCRYPT_TABLES",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "innodb_encrypt_tables exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "encryption",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_HOLE(1, 0); static int innodb_encrypt_tables_validate( /*==================================*/ THD* thd, /*!< in: thread"
+    },
+    {
+      "id": "MD-11.8-V-TLS_VERSION",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "tls_version system variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_tls_version( \"tls_version\", \"TLS protocol version for secure connections\", READ_ONLY GLOBAL_"
+    },
+    {
+      "id": "MD-11.8-T-GLOBAL_PRIV",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "mysql.global_priv stores privileges as Priv JSON with Host/User keys",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "Mode B views project boolean/plugin metadata from Priv JSON only; raw Priv is never selected into evidence.",
+      "status": "VERIFIED",
+      "evidence": "all 3 columns present in global_priv"
+    },
+    {
+      "id": "MD-11.8-T-USER_VIEW",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "mysql.user is a VIEW over mysql.global_priv (alternative auth plugins live in Priv JSON, not view columns)",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "st' SQL SECURITY DEFINER VIEW IF NOT EXISTS user AS SELECT Host, User, IF(JSON_VALUE(Priv, '$.plugin') IN ('mysql_native_password',"
+    },
+    {
+      "id": "MD-12.3-V-REQUIRE_SECURE_TRANSPORT",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "require_secure_transport exists (default OFF)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "} static Sys_var_mybool Sys_require_secure_transport( \"require_secure_transport\", \"When this option is enabled, connections atte"
+    },
+    {
+      "id": "MD-12.3-V-LOCAL_INFILE",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "local_infile exists with DEFAULT(TRUE) (ON)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_local_infile( \"local_infile\", \"Enable LOAD DATA LOCAL INFILE\", GLOBAL_VAR(opt_local_infile), CMD_LINE(OPT_ARG), DEFAULT(TRUE)); static Sys_var_ulong Sys_lock_wait_timeout( \"lock_wait_tim"
+    },
+    {
+      "id": "MD-12.3-V-SKIP_NAME_RESOLVE",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "skip_name_resolve exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "kip_name_resolve( \"skip_name_resolve\", \"Don't resolve hostnames. All hostnames are IP's or 'localhost'\","
+    },
+    {
+      "id": "MD-12.3-V-BIND_ADDRESS",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "bind_address exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_my_bind_addr( \"bind_address\", \"IP address to bind to. Several addresses may be \" \"specified, separate"
+    },
+    {
+      "id": "MD-12.3-V-GENERAL_LOG",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "general_log exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "auditing",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "se; } static void reopen_general_log(char* name) { logger.get_log_file_handler()->close(0); logger.get_log_file_"
+    },
+    {
+      "id": "MD-12.3-V-SECURE_FILE_PRIV",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "secure_file_priv exists (empty default = unrestricted)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "; READ_ONLY_SYSVAR char* opt_secure_file_priv; READ_ONLY_SYSVAR my_bool lower_case_file_system; READ_ONLY_SYSVAR my_bool opt_"
+    },
+    {
+      "id": "MD-12.3-V-OLD_PASSWORDS",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "old_passwords exists (legacy mysql_old_password default selection)",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ys_old_passwords( \"old_passwords\", \"Use old password encryption method (needed for 4.0 and older clients)\""
+    },
+    {
+      "id": "MD-12.3-V-HAVE_SSL",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "have_ssl status variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_SYSVAR SHOW_COMP_OPTION have_ssl; READ_ONLY_SYSVAR SHOW_COMP_OPTION have_symlink; READ_ONLY_SYSVAR SHOW_COMP_OPT"
+    },
+    {
+      "id": "MD-12.3-V-INNODB_ENCRYPT_TABLES",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "innodb_encrypt_tables exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "encryption",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "_HOLE(1, 0); static int innodb_encrypt_tables_validate( /*==================================*/ THD* thd, /*!< in: thread"
+    },
+    {
+      "id": "MD-12.3-V-TLS_VERSION",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "tls_version system variable exists",
+      "refs": [
+        "https://mariadb.com/docs/server/server-management/variables-and-modes/server-system-variables"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Sys_tls_version( \"tls_version\", \"TLS protocol version for secure connections\", READ_ONLY GLOBAL_"
+    },
+    {
+      "id": "MD-12.3-T-GLOBAL_PRIV",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "mysql.global_priv stores privileges as Priv JSON with Host/User keys",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "Mode B views project boolean/plugin metadata from Priv JSON only; raw Priv is never selected into evidence.",
+      "status": "VERIFIED",
+      "evidence": "all 3 columns present in global_priv"
+    },
+    {
+      "id": "MD-12.3-T-USER_VIEW",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "mysql.user is a VIEW over mysql.global_priv (alternative auth plugins live in Priv JSON, not view columns)",
+      "refs": [
+        "https://mariadb.com/docs/server/security/user-account-management/authentication-from-mariadb-10-4"
+      ],
+      "area": "privileges",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "st' SQL SECURITY DEFINER VIEW IF NOT EXISTS user AS SELECT Host, User, IF(JSON_VALUE(Priv, '$.plugin') IN ('mysql_native_password',"
+    },
+    {
+      "id": "LIFE-MARIADB-10.6",
+      "engine": "mariadb",
+      "versions": "10.6",
+      "claim": "MariaDB 10.6 Community EOL 2026-07-06",
+      "refs": [
+        "https://mariadb.org"
+      ],
+      "area": "lifecycle",
+      "note": "Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).",
+      "status": "VERIFIED",
+      "evidence": "cycle 10.6: eol=2026-07-06 (latest 10.6.28, releaseDate=2021-07-06)"
+    },
+    {
+      "id": "LIFE-MARIADB-10.11",
+      "engine": "mariadb",
+      "versions": "10.11",
+      "claim": "MariaDB 10.11 LTS Community EOL 2028-02-16",
+      "refs": [
+        "https://mariadb.org"
+      ],
+      "area": "lifecycle",
+      "note": "Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).",
+      "status": "VERIFIED",
+      "evidence": "cycle 10.11: eol=2028-02-16 (latest 10.11.20, releaseDate=2023-02-16)"
+    },
+    {
+      "id": "LIFE-MARIADB-11.4",
+      "engine": "mariadb",
+      "versions": "11.4",
+      "claim": "MariaDB 11.4 LTS Community EOL 2029-05-29",
+      "refs": [
+        "https://mariadb.org"
+      ],
+      "area": "lifecycle",
+      "note": "Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).",
+      "status": "VERIFIED",
+      "evidence": "cycle 11.4: eol=2029-05-29 (latest 11.4.14, releaseDate=2024-05-29)"
+    },
+    {
+      "id": "LIFE-MARIADB-11.8",
+      "engine": "mariadb",
+      "versions": "11.8",
+      "claim": "MariaDB 11.8 LTS Community EOL 2028-06-04",
+      "refs": [
+        "https://mariadb.org"
+      ],
+      "area": "lifecycle",
+      "note": "Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).",
+      "status": "VERIFIED",
+      "evidence": "cycle 11.8: eol=2028-06-04 (latest 11.8.10, releaseDate=2025-06-04)"
+    },
+    {
+      "id": "LIFE-MARIADB-12.3",
+      "engine": "mariadb",
+      "versions": "12.3",
+      "claim": "MariaDB 12.3 LTS Community maintenance until 2029-06-12",
+      "refs": [
+        "https://mariadb.org"
+      ],
+      "area": "lifecycle",
+      "note": "Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).",
+      "status": "VERIFIED",
+      "evidence": "cycle 12.3: eol=2029-06-12 (latest 12.3.4, releaseDate=2026-05-28)"
+    },
+    {
+      "id": "PX-3X-ADMIN-STATS-READONLY",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "admin-stats_credentials are read-only (stats/monitor tables only; config tables not visible)",
+      "refs": [
+        "https://proxysql.com/documentation/global-variables/admin-variables/"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "stapi_use_ssl | false | admin-stats_credentials | stats | admin-stats_mysql_connection_pool | 60 | admin-stats_mysql_connect"
+    },
+    {
+      "id": "PX-3X-ADMIN-CREDS-READWRITE",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "admin-admin_credentials authenticate with read-write rights to the admin interface",
+      "refs": [
+        "https://proxysql.com/documentation/global-variables/admin-variables/"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "Name | Default Value | admin-admin_credentials | admin | admin-checksum_admin_variables | true | admin-checksum_ldap_variab"
+    },
+    {
+      "id": "PX-3X-VERSION-INTERCEPT",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "Admin handler intercepts SELECT version() and returns the real ProxySQL version (handshake version is emulated)",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "; } if (!strncasecmp(\"SELECT version()\", query_no_space, sizeof(\"SELECT version()\") - 1)) { l_free(query_length,quer"
+    },
+    {
+      "id": "PX-3X-STATS-TLS-CERTIFICATES",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "stats.stats_tls_certificates table exists (3.0.7+) with certificate validity metadata",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/stats/"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "che_reset = false; bool stats_tls_certificates=false; bool stats_proxysql_global=false; bool dump_global_variables=false;"
+    },
+    {
+      "id": "PX-3X-STATS-PROXYSQL-GLOBAL",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "stats.stats_proxysql_global table exists (3.0.7+) with proxy-level metrics",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/stats/"
+      ],
+      "area": "tls",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ertificates=false; bool stats_proxysql_global=false; bool dump_global_variables=false; bool runtime_scheduler=false; bool"
+    },
+    {
+      "id": "PX-3X-ADMIN-SQLITE",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "Admin interface is backed by embedded SQLite3 (main/disk/stats/monitor schemas)",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "3_result** resultset) { sqlite3* db = stats.get_db(); // The Admin SQL mutex serializes this scope with prepar"
+    },
+    {
+      "id": "PX-3X-T-MAIN-GLOBAL_VARIABLES",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "main.global_variables holds admin/mysql variables (admin credentials, ifaces, monitor credentials)",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "global=false; bool dump_global_variables=false; bool runtime_scheduler=false; bool runtime_restapi_routes=false; boo"
+    },
+    {
+      "id": "PX-3X-T-MAIN-MYSQL_USERS",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "main.mysql_users holds frontend users including password columns",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/"
+      ],
+      "area": "authentication",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ult* proxysql_plugin_get_mysql_users_snapshot() { return GloAdmin ? GloAdmin->get_mysql_users_snapshot() : nullptr;"
+    },
+    {
+      "id": "PX-3X-T-STATS-MYSQL-GLOBAL",
+      "engine": "proxysql",
+      "versions": "3.0",
+      "claim": "stats.stats_mysql_global holds proxy runtime counters",
+      "refs": [
+        "https://proxysql.com/documentation/the-admin-schemas/stats/"
+      ],
+      "area": "network",
+      "note": "",
+      "status": "VERIFIED",
+      "evidence": "ors_reset = false; bool stats_mysql_global=false; bool stats_memory_metrics=false; bool stats_mysql_commands_counters=fa"
     }
   ]
 }

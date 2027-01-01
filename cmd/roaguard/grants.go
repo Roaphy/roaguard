@@ -44,7 +44,7 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 	engine = strings.ToLower(strings.TrimSpace(engine))
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	if engine == "" {
-		_, _ = fmt.Fprintln(stderr, "roaguard grants: missing engine (mysql, percona, pxc, or postgresql)")
+		_, _ = fmt.Fprintln(stderr, "roaguard grants: missing engine (mysql, percona, pxc, postgresql, mariadb, or proxysql)")
 		printGrantsUsage(stderr)
 		return exitUsage
 	}
@@ -70,8 +70,28 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "roaguard grants: invalid mode %q (want default or full)\n", mode)
 			return exitUsage
 		}
+	case "mariadb":
+		switch mode {
+		case "default":
+			script = grants.MariaDBDefault
+		case "full":
+			script = grants.MariaDBFullViews
+		default:
+			_, _ = fmt.Fprintf(stderr, "roaguard grants: invalid mode %q (want default or full)\n", mode)
+			return exitUsage
+		}
+	case "proxysql":
+		switch mode {
+		case "default":
+			script = grants.ProxySQLDefault
+		case "full":
+			script = grants.ProxySQLFullViews
+		default:
+			_, _ = fmt.Fprintf(stderr, "roaguard grants: invalid mode %q (want default or full)\n", mode)
+			return exitUsage
+		}
 	default:
-		_, _ = fmt.Fprintf(stderr, "roaguard grants: unknown engine %q (want mysql, percona, pxc, or postgresql)\n", engine)
+		_, _ = fmt.Fprintf(stderr, "roaguard grants: unknown engine %q (want mysql, percona, pxc, postgresql, mariadb, or proxysql)\n", engine)
 		return exitUsage
 	}
 	if _, err := io.WriteString(stdout, script); err != nil {
@@ -83,7 +103,7 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 
 func printGrantsUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "Usage:")
-	_, _ = fmt.Fprintln(w, "  roaguard grants <mysql|percona|pxc|postgresql> [--mode default|full]")
+	_, _ = fmt.Fprintln(w, "  roaguard grants <mysql|percona|pxc|postgresql|mariadb|proxysql> [--mode default|full]")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Prints the embedded least-privilege SQL setup script for the engine.")
 	_, _ = fmt.Fprintln(w, "  --mode default   Zero-DDL default grants (default)")

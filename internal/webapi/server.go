@@ -259,6 +259,7 @@ func (s *Server) registerRoutes() {
 	m.HandleFunc("GET /api/v1/scans/{id}/events", s.withAuth(s.handleScanEvents))
 	m.HandleFunc("GET /api/v1/scans/{id}/report", s.withAuth(s.handleReport))
 	m.HandleFunc("GET /api/v1/grants/{engine}", s.withAuth(s.handleGrants))
+	m.HandleFunc("GET /api/v1/meta/engines", s.withAuth(s.handleEnginesMeta))
 	if s.cfg.WebUI != nil {
 		ui := s.cfg.WebUI
 		// Unknown API routes must return the JSON error envelope, never the

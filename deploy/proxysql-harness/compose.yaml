@@ -1,0 +1,27 @@
+name: roaguard-proxysql-harness
+
+# Host networking is deliberate: ProxySQL's default admin user may only
+# connect locally, and a published port would present the Docker gateway
+# source address instead of loopback. Both profiles bind admin port 6032,
+# so the harness runs them sequentially, never concurrently.
+x-proxysql-healthcheck: &proxysql-healthcheck
+  test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/6032'"]
+  interval: 2s
+  timeout: 3s
+  retries: 60
+  start_period: 5s
+
+services:
+  proxysql-weak:
+    image: proxysql/proxysql:3.0.7@sha256:d53b9deb7679cf778cf03d709ac0be9d03a26b6b9465e1a8d3ec594082f1bd62
+    network_mode: host
+    volumes:
+      - ./proxysql-weak.cnf:/etc/proxysql.cnf:ro
+    healthcheck: *proxysql-healthcheck
+
+  proxysql-hardened:
+    image: proxysql/proxysql:3.0.7@sha256:d53b9deb7679cf778cf03d709ac0be9d03a26b6b9465e1a8d3ec594082f1bd62
+    network_mode: host
+    volumes:
+      - ./proxysql-hardened.cnf:/etc/proxysql.cnf:ro
+    healthcheck: *proxysql-healthcheck

@@ -11,6 +11,10 @@ const SchemaVersion = 1
 // AdvisoryLabel is the mandatory label attached to advisory findings.
 const AdvisoryLabel = "unverified against OS/distro backports"
 
+// ReadWriteCredentialWarningText stamps reports produced with a read-write
+// credential tier (ProxySQL admin credentials, M6a full mode).
+const ReadWriteCredentialWarningText = "WARNING: this scan authenticated to ProxySQL admin with read-write credentials (full mode); roaguard issued only curated SELECT statements, but the credential itself can modify proxy configuration"
+
 // Status is the deterministic verdict assigned to a check evaluation.
 type Status string
 
@@ -103,14 +107,17 @@ type Finding struct {
 
 // ScanResult is the report envelope matching schemas/report.schema.json.
 type ScanResult struct {
-	SchemaVersion           int          `json:"schema_version"`
-	RoaguardVersion         string       `json:"roaguard_version"`
-	ScanID                  string       `json:"scan_id"`
-	StartedAt               time.Time    `json:"started_at"`
-	FinishedAt              time.Time    `json:"finished_at"`
-	TLSVerificationDisabled bool         `json:"tls_verification_disabled"`
-	CustomChecksEnabled     bool         `json:"custom_checks_enabled,omitempty"`
-	ScanDigestSHA256        string       `json:"scan_digest_sha256,omitempty"`
-	Targets                 []TargetInfo `json:"targets"`
-	Findings                []Finding    `json:"findings"`
+	SchemaVersion           int       `json:"schema_version"`
+	RoaguardVersion         string    `json:"roaguard_version"`
+	ScanID                  string    `json:"scan_id"`
+	StartedAt               time.Time `json:"started_at"`
+	FinishedAt              time.Time `json:"finished_at"`
+	TLSVerificationDisabled bool      `json:"tls_verification_disabled"`
+	CustomChecksEnabled     bool      `json:"custom_checks_enabled,omitempty"`
+	// ReadWriteCredentialWarning is stamped when a scan used a read-write
+	// credential tier (ProxySQL admin credentials in full mode, M6a).
+	ReadWriteCredentialWarning string       `json:"read_write_credential_warning,omitempty"`
+	ScanDigestSHA256           string       `json:"scan_digest_sha256,omitempty"`
+	Targets                    []TargetInfo `json:"targets"`
+	Findings                   []Finding    `json:"findings"`
 }

@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: Apache-2.0
+# MariaDB Community LTS lifecycle metadata (M6a).
+# Source: MariaDB Foundation maintenance policy (mariadb.org) for Community
+# maintenance end dates, cross-checked via endoflife.date MariaDB API in
+# scripts/verify-ledger/verify.py (LIFE-MARIADB-* claims). regenerate/verify
+# with that script; lifecycle rows are labeled aggregator in the ledger.
+engine: mariadb
+as_of: "2027-01-01"
+source: "https://mariadb.org/about/#maintenance-policy"
+source_kind: vendor
+stale_after_days: 180
+lines:
+  - cycle: "10.6"
+    lts: true
+    release_date: "2021-07-06"
+    eol_date: "2026-07-06"
+    latest_known_minor: "10.6.28"
+  - cycle: "10.11"
+    lts: true
+    release_date: "2023-02-16"
+    eol_date: "2028-02-16"
+    latest_known_minor: "10.11.20"
+  - cycle: "11.4"
+    lts: true
+    release_date: "2024-05-29"
+    eol_date: "2029-05-29"
+    latest_known_minor: "11.4.14"
+  - cycle: "11.8"
+    lts: true
+    release_date: "2025-06-04"
+    eol_date: "2028-06-04"
+    latest_known_minor: "11.8.10"
+  - cycle: "12.3"
+    lts: true
+    release_date: "2026-05-28"
+    eol_date: "2029-06-12"
+    latest_known_minor: "12.3.4"

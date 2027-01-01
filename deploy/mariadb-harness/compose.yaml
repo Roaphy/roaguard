@@ -1,0 +1,49 @@
+name: roaguard-mariadb-harness
+
+x-mariadb-common: &mariadb-common
+  MARIADB_ROOT_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
+  ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+
+x-mariadb-healthcheck: &mariadb-healthcheck
+  test: ["CMD-SHELL", "mariadb-admin ping -uroot --silent"]
+  interval: 3s
+  timeout: 5s
+  retries: 60
+  start_period: 20s
+
+services:
+  mariadb-hardened:
+    image: mariadb:11.4@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0
+    environment:
+      <<: *mariadb-common
+      HARNESS_PROFILE: mariadb-hardened
+    # Host networking: hardened profile binds 127.0.0.1 inside the container,
+    # which Docker published-port forwarding (container-IP destination)
+    # cannot reach. Host mode makes the mysqld port (13307) loopback-only
+    # on the runner, matching the scanner's published-port targets.
+    network_mode: host
+    # secure_file_priv must exist (and normalize) for MariaDB's entrypoint
+    # config check (mariadbd --verbose --help) to succeed.
+    tmpfs:
+      - /var/lib/mysql-files:mode=750
+    volumes:
+      - ../../grants/mariadb-default.sql:/grants/mariadb-default.sql:ro
+      - ../../grants/mariadb-full-views.sql:/grants/mariadb-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./hardened.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
+      - ${ROAGUARD_MARIADB_TLS_HARDENED:?set ROAGUARD_MARIADB_TLS_HARDENED}:/harness-tls:ro
+    healthcheck: *mariadb-healthcheck
+
+  mariadb-weak:
+    image: mariadb:10.11@sha256:c337adf7a93246ddfda55015e45c8c7a0c7cb04674e4fcde7f8c471dd4f1cf71
+    environment:
+      <<: *mariadb-common
+      HARNESS_PROFILE: mariadb-weak
+    ports:
+      - "127.0.0.1:13308:3306"
+    volumes:
+      - ../../grants/mariadb-default.sql:/grants/mariadb-default.sql:ro
+      - ../../grants/mariadb-full-views.sql:/grants/mariadb-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./weak.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
+    healthcheck: *mariadb-healthcheck

@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: Apache-2.0
+# MariaDB 11.4 hardened harness profile.
+[mysqld]
+log_warnings = 2
+port = 13307
+bind_address = 127.0.0.1
+require_secure_transport = ON
+ssl_cert = /harness-tls/server.crt
+ssl_key = /harness-tls/server.key
+tls_version = TLSv1.2,TLSv1.3
+skip_name_resolve = ON
+local_infile = OFF
+secure_file_priv = /var/lib/mysql-files
+general_log = OFF
+innodb_encrypt_tables = ON
+plugin_load_add = file_key_management
+file_key_management_filename = /harness-tls/keyfile.enc
+file_key_management_filekey = harness-master-key

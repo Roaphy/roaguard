@@ -21,6 +21,7 @@ allowed_cidrs:
 allowed_ports:
   - 3306
   - 5432
+  - 6032
 allow_loopback: true
 `
 
@@ -47,6 +48,23 @@ targets:
     auth:
       username: roaguard_scan
       password_env: ROAGUARD_POSTGRESQL_SCAN_PASSWORD
+  - name: mariadb-example
+    engine: mariadb
+    flavor: mariadb
+    host: 127.0.0.1
+    port: 3306
+    mode: default
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_MARIADB_SCAN_PASSWORD
+  - name: proxysql-example
+    engine: proxysql
+    host: 127.0.0.1
+    port: 6032
+    mode: default
+    auth:
+      username: roaguard_stats
+      password_env: ROAGUARD_PROXYSQL_STATS_PASSWORD
 `
 
 func runInit(args []string, stdout, stderr io.Writer) int {

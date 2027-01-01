@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# MariaDB 10.11 weak harness profile (explicit insecure settings).
+[mysqld]
+bind_address = *
+require_secure_transport = OFF
+skip_name_resolve = OFF
+local_infile = ON
+general_log = ON
+innodb_encrypt_tables = OFF
