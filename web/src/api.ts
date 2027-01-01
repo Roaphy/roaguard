@@ -51,6 +51,7 @@ export interface AllowlistView {
 export interface ScanCounts {
   pass: number;
   fail: number;
+  waived: number;
   manual: number;
   skipped: number;
   error: number;
@@ -66,6 +67,43 @@ export interface ScanView {
   findings?: number;
   counts?: ScanCounts;
   scan_digest_sha256?: string;
+  read_write_credential_warning?: string;
+}
+
+export interface WaiverAnnotation {
+  id?: string;
+  owner: string;
+  reason: string;
+  expires_at: string;
+}
+
+export interface WaiverView {
+  id: string;
+  target: string;
+  check_id: string;
+  owner: string;
+  reason: string;
+  expires_at: string;
+  created_at: string;
+  created_by?: string;
+  active: boolean;
+}
+
+export interface WaiverInput {
+  target: string;
+  check_id: string;
+  owner: string;
+  reason: string;
+  expires_at: string;
+}
+
+export interface EngineMeta {
+  engine: string;
+  flavors: string[];
+  default_port?: number;
+  grant_modes: string[];
+  grant_path: string;
+  read_write_credential_warning?: string;
 }
 
 export interface FindingView {
@@ -83,6 +121,7 @@ export interface FindingView {
   remediation: string;
   references?: string[];
   benchmark_ref?: string[];
+  waiver?: WaiverAnnotation;
 }
 
 export interface ReportTarget {
@@ -102,6 +141,7 @@ export interface ReportView {
   started_at?: string;
   finished_at?: string;
   tls_verification_disabled?: boolean;
+  read_write_credential_warning?: string;
   scan_digest_sha256?: string;
   targets: ReportTarget[];
   findings: FindingView[];
@@ -210,6 +250,10 @@ export const api = {
     ),
   deleteTarget: (name: string) => request<void>('DELETE', `/api/v1/targets/${encodeURIComponent(name)}`),
   listScans: () => request<ScanView[]>('GET', '/api/v1/scans'),
+  enginesMeta: () => request<{ engines: EngineMeta[] }>('GET', '/api/v1/meta/engines'),
+  waivers: () => request<WaiverView[]>('GET', '/api/v1/waivers'),
+  createWaiver: (input: WaiverInput) => request<WaiverView>('POST', '/api/v1/waivers', input),
+  deleteWaiver: (id: string) => request<void>('DELETE', `/api/v1/waivers/${encodeURIComponent(id)}`),
   getScan: (id: string) => request<ScanView>('GET', `/api/v1/scans/${encodeURIComponent(id)}`),
   startScan: (targets: string[]) =>
     request<ScanView>('POST', '/api/v1/scans', { targets }),

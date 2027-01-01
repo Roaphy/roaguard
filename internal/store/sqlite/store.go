@@ -34,7 +34,7 @@ import (
 const (
 	readerMaxConns = 4
 	busyTimeoutMS  = 5000
-	schemaVersion  = 2
+	schemaVersion  = 3
 )
 
 // migration is one ordered schema change. Each migration runs in its own
@@ -153,6 +153,25 @@ var migrations = []migration{
 			`ALTER TABLE targets ADD COLUMN params_json TEXT NOT NULL DEFAULT '{}'`,
 			`ALTER TABLE targets ADD COLUMN credential_mode TEXT NOT NULL DEFAULT ''`,
 			`ALTER TABLE targets ADD COLUMN credential_ref TEXT NOT NULL DEFAULT ''`,
+		},
+	},
+	{
+		// M5d finding waivers: explicit, auditable, expiring acceptance of one
+		// target + check ID. Expiry is evaluated at read time, never baked into
+		// stored findings, so expired waivers automatically report FAIL again.
+		version: 3,
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS waivers (
+				id TEXT PRIMARY KEY,
+				target TEXT NOT NULL,
+				check_id TEXT NOT NULL,
+				owner TEXT NOT NULL,
+				reason TEXT NOT NULL,
+				expires_at TEXT NOT NULL,
+				created_at TEXT NOT NULL,
+				created_by TEXT NOT NULL DEFAULT ''
+			)`,
+			`CREATE INDEX IF NOT EXISTS waivers_target_check_idx ON waivers(target, check_id)`,
 		},
 	},
 }

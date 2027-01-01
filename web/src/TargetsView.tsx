@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { api, type AllowlistView, type TargetView } from './api';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { api, type AllowlistView, type EngineMeta, type TargetView } from './api';
 import GrantsViewer from './GrantsViewer';
-import { AllowlistBanner, ErrorAlert, errorText } from './ui';
+import { AllowlistBanner, ErrorAlert, WarningBanner, errorText } from './ui';
 import {
   IconDatabase,
   IconLock,
@@ -12,30 +12,37 @@ import {
 
 interface TargetForm {
   name: string;
-  engine: 'mysql' | 'postgresql';
+  engine: string;
   flavor: string;
   host: string;
   port: string;
   database: string;
   username: string;
   password: string;
+  mode: 'default' | 'full';
   insecureSkipVerify: boolean;
 }
 
 const EMPTY_FORM: TargetForm = {
   name: '',
-  engine: 'mysql',
+  engine: '',
   flavor: '',
   host: '',
-  port: '3306',
+  port: '',
   database: '',
   username: '',
   password: '',
+  mode: 'default',
   insecureSkipVerify: false,
 };
 
+function engineMetaFor(engines: EngineMeta[], engine: string): EngineMeta | undefined {
+  return engines.find((item) => item.engine === engine);
+}
+
 export default function TargetsView({ notify }: { notify: (message: string) => void }) {
   const [targets, setTargets] = useState<TargetView[]>([]);
+  const [engines, setEngines] = useState<EngineMeta[]>([]);
   const [allowlist, setAllowlist] = useState<AllowlistView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -47,19 +54,42 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
   const [credBusy, setCredBusy] = useState(false);
 
   const refresh = useCallback(async () => {
-    const [nextTargets, nextAllowlist] = await Promise.all([api.listTargets(), api.allowlist()]);
+    const [nextTargets, nextAllowlist, nextMeta] = await Promise.all([
+      api.listTargets(),
+      api.allowlist(),
+      api.enginesMeta(),
+    ]);
     setTargets(nextTargets);
     setAllowlist(nextAllowlist);
+    setEngines(nextMeta.engines);
+    return nextMeta.engines;
   }, []);
 
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [nextTargets, nextAllowlist] = await Promise.all([api.listTargets(), api.allowlist()]);
+        const [nextTargets, nextAllowlist, nextMeta] = await Promise.all([
+          api.listTargets(),
+          api.allowlist(),
+          api.enginesMeta(),
+        ]);
         if (cancelled) return;
         setTargets(nextTargets);
         setAllowlist(nextAllowlist);
+        setEngines(nextMeta.engines);
+        setForm((prev) => {
+          if (nextMeta.engines.length === 0) return prev;
+          if (prev.engine && nextMeta.engines.some((item) => item.engine === prev.engine)) {
+            return prev;
+          }
+          const first = nextMeta.engines[0];
+          return {
+            ...prev,
+            engine: first.engine,
+            port: String(first.default_port ?? 3306),
+          };
+        });
       } catch (err) {
         if (!cancelled) setError(errorText(err));
       } finally {
@@ -71,14 +101,11 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
     };
   }, []);
 
-  function onEngineChange(engine: TargetForm['engine']) {
+  function onEngineChange(engine: string) {
     setForm((prev) => {
-      const port =
-        engine === 'postgresql' && (prev.port === '' || prev.port === '3306')
-          ? '5432'
-          : engine === 'mysql' && prev.port === '5432'
-            ? '3306'
-            : prev.port;
+      const prevDefault = String(engineMetaFor(engines, prev.engine)?.default_port ?? '');
+      const nextDefault = String(engineMetaFor(engines, engine)?.default_port ?? 3306);
+      const port = prev.port === '' || prev.port === prevDefault ? nextDefault : prev.port;
       return { ...prev, engine, flavor: '', port };
     });
   }
@@ -89,6 +116,10 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
     const name = form.name.trim();
     const host = form.host.trim();
     const port = Number(form.port);
+    if (!form.engine) {
+      setError('Choose a scan engine from the engine metadata.');
+      return;
+    }
     if (!name) {
       setError('Target name is required.');
       return;
@@ -111,7 +142,7 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
       flavor: form.flavor,
       host,
       port,
-      mode: 'default',
+      mode: form.mode,
       username: form.username.trim(),
       tls: { insecure_skip_verify: form.insecureSkipVerify },
     };
@@ -120,9 +151,14 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
     setBusy(true);
     try {
       await api.createTarget(payload);
-      setForm(EMPTY_FORM);
+      const nextEngines = await refresh();
+      const selected = engineMetaFor(nextEngines, form.engine);
+      setForm({
+        ...EMPTY_FORM,
+        engine: form.engine,
+        port: String(selected?.default_port ?? 3306),
+      });
       notify(`Target ${name} created`);
-      await refresh();
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -166,8 +202,19 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
     }
   }
 
-  const flavorOptions =
-    form.engine === 'mysql' ? ['', 'mysql', 'percona', 'pxc'] : ['', 'postgresql'];
+  const selectedMeta = engineMetaFor(engines, form.engine);
+  const flavorOptions = ['', ...(selectedMeta?.flavors ?? [])].filter(
+    (value, index, list) => list.indexOf(value) === index,
+  );
+  const warnings = useMemo(() => {
+    const unique = new Set<string>();
+    for (const target of targets) {
+      if (target.mode !== 'full') continue;
+      const warning = engineMetaFor(engines, target.engine)?.read_write_credential_warning;
+      if (warning) unique.add(warning);
+    }
+    return [...unique];
+  }, [targets, engines]);
 
   return (
     <div className="page">
@@ -187,6 +234,9 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
       </header>
 
       {allowlist && <AllowlistBanner allowlist={allowlist} />}
+      {warnings.map((message) => (
+        <WarningBanner key={message} message={message} />
+      ))}
       {error && <ErrorAlert message={error} />}
 
       <section className="panel">
@@ -203,7 +253,7 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
           <div className="empty-state">
             <IconDatabase width={22} height={22} />
             <strong>No targets registered</strong>
-            <span>Use the onboarding form below to add an allowlisted MySQL or PostgreSQL target.</span>
+            <span>Use the onboarding form below to add an allowlisted target.</span>
           </div>
         ) : (
           <div className="table-wrap">
@@ -220,42 +270,55 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
                 </tr>
               </thead>
               <tbody>
-                {targets.map((target) => (
-                  <tr key={target.name}>
-                    <td className="mono cell-nowrap">{target.name}</td>
-                    <td>
-                      <span className="tag tag-neutral">{target.engine}</span>
-                      {target.flavor && <span className="tag tag-muted">{target.flavor}</span>}
-                    </td>
-                    <td className="mono cell-nowrap">
-                      {target.host}:{target.port}
-                    </td>
-                    <td className="mono">{target.database || '—'}</td>
-                    <td className="mono">{target.username || '—'}</td>
-                    <td>
-                      <span className={`tag ${target.credential.configured ? 'tag-configured' : 'tag-muted'}`}>
-                        {target.credential.configured ? (
-                          <>
-                            <IconLock width={12} height={12} /> {target.credential.mode}
-                          </>
-                        ) : (
-                          'none'
-                        )}
-                      </span>
-                      {target.credential.ref && <span className="cell-sub mono">{target.credential.ref}</span>}
-                    </td>
-                    <td className="cell-right">
-                      <button
-                        type="button"
-                        className="btn btn-subtle btn-sm"
-                        onClick={() => void removeTarget(target.name)}
-                        aria-label={`Delete target ${target.name}`}
-                      >
-                        <IconTrash /> Remove
-                      </button>
-                    </td>
-                  </tr>
-                ))}
+                {targets.map((target) => {
+                  const meta = engineMetaFor(engines, target.engine);
+                  const fullWarning =
+                    target.mode === 'full' ? (meta?.read_write_credential_warning ?? '') : '';
+                  return (
+                    <tr key={target.name}>
+                      <td className="mono cell-nowrap">{target.name}</td>
+                      <td>
+                        <div className="tag-row">
+                          <span className="tag tag-neutral">{target.engine}</span>
+                          {target.flavor && <span className="tag tag-muted">{target.flavor}</span>}
+                          <span className="tag tag-muted">{target.mode}</span>
+                          {fullWarning && (
+                            <span className="tag tag-warning" title={fullWarning}>
+                              read-write credential
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="mono cell-nowrap">
+                        {target.host}:{target.port}
+                      </td>
+                      <td className="mono">{target.database || '—'}</td>
+                      <td className="mono">{target.username || '—'}</td>
+                      <td>
+                        <span className={`tag ${target.credential.configured ? 'tag-configured' : 'tag-muted'}`}>
+                          {target.credential.configured ? (
+                            <>
+                              <IconLock width={12} height={12} /> {target.credential.mode}
+                            </>
+                          ) : (
+                            'none'
+                          )}
+                        </span>
+                        {target.credential.ref && <span className="cell-sub mono">{target.credential.ref}</span>}
+                      </td>
+                      <td className="cell-right">
+                        <button
+                          type="button"
+                          className="btn btn-subtle btn-sm"
+                          onClick={() => void removeTarget(target.name)}
+                          aria-label={`Delete target ${target.name}`}
+                        >
+                          <IconTrash /> Remove
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -287,12 +350,13 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
             </label>
             <label className="field">
               <span>Engine</span>
-              <select
-                value={form.engine}
-                onChange={(e) => onEngineChange(e.target.value as TargetForm['engine'])}
-              >
-                <option value="mysql">mysql</option>
-                <option value="postgresql">postgresql</option>
+              <select value={form.engine} onChange={(e) => onEngineChange(e.target.value)}>
+                {engines.length === 0 && <option value="">Loading engines…</option>}
+                {engines.map((item) => (
+                  <option key={item.engine} value={item.engine}>
+                    {item.engine}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="field">
@@ -303,6 +367,16 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
                     {option || '(default)'}
                   </option>
                 ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>Scan mode</span>
+              <select
+                value={form.mode}
+                onChange={(e) => setForm({ ...form, mode: e.target.value as TargetForm['mode'] })}
+              >
+                <option value="default">default · zero-DDL</option>
+                <option value="full">full · opt-in Mode B</option>
               </select>
             </label>
             <label className="field">
@@ -368,8 +442,13 @@ export default function TargetsView({ notify }: { notify: (message: string) => v
                 </span>
               </label>
             </div>
+            {form.mode === 'full' && selectedMeta?.read_write_credential_warning && (
+              <div className="field-span">
+                <WarningBanner message={selectedMeta.read_write_credential_warning} />
+              </div>
+            )}
             <div className="form-actions field-span">
-              <button className="btn btn-primary" type="submit" disabled={busy}>
+              <button className="btn btn-primary" type="submit" disabled={busy || engines.length === 0}>
                 <IconPlus />
                 <span>{busy ? 'Adding…' : 'Add target'}</span>
               </button>

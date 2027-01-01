@@ -26,6 +26,7 @@ import (
 	"github.com/Roaphy/roaguard/internal/lifecycle"
 	"github.com/Roaphy/roaguard/internal/netguard"
 	"github.com/Roaphy/roaguard/internal/report/reportutil"
+	"github.com/Roaphy/roaguard/internal/reportload"
 	"github.com/Roaphy/roaguard/internal/rules"
 	"github.com/Roaphy/roaguard/internal/secrets"
 	"github.com/Roaphy/roaguard/internal/store"
@@ -239,13 +240,27 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 		return exitUsage
 	}
 
+	// Evaluate active waivers stored in the same SQLite database before
+	// rendering and exit-code counting: waived FAIL findings stay visible as
+	// WAIVED and do not count as FAIL while the waiver is unexpired.
+	waivers, waiverErr := st.ListWaivers(ctx)
+	if waiverErr != nil {
+		_, _ = fmt.Fprintf(stderr, "roaguard scan: load waivers: %v\n", waiverErr)
+		return exitUsage
+	}
+	evalAt := result.FinishedAt
+	if evalAt.IsZero() {
+		evalAt = deps.now().UTC()
+	}
+	result.Findings = reportload.ApplyWaivers(result.Findings, waivers, evalAt)
+
 	reportData, reportDigest, err := renderReport(opts.Format, result)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "roaguard scan: render report: %v\n", err)
 		return exitUsage
 	}
 
-	pass, fail, manual, skipped, scanErrors := countStatuses(result.Findings)
+	pass, fail, manual, skipped, waived, scanErrors := countStatuses(result.Findings)
 	if opts.ReportPath == "" || opts.ReportPath == "-" {
 		if _, err := stdout.Write(reportData); err != nil {
 			_, _ = fmt.Fprintf(stderr, "roaguard scan: write report to stdout: %v\n", err)
@@ -267,8 +282,8 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 			_, _ = fmt.Fprintf(stderr, "roaguard scan: persist report metadata: %v\n", err)
 			return exitUsage
 		}
-		_, _ = fmt.Fprintf(stdout, "scan %s completed: targets=%d findings=%d pass=%d fail=%d manual=%d skipped=%d error=%d\nreport: %s\n",
-			scanID, len(result.Targets), len(result.Findings), pass, fail, manual, skipped, scanErrors, opts.ReportPath)
+		_, _ = fmt.Fprintf(stdout, "scan %s completed: targets=%d findings=%d pass=%d fail=%d waived=%d manual=%d skipped=%d error=%d\nreport: %s\n",
+			scanID, len(result.Targets), len(result.Findings), pass, fail, waived, manual, skipped, scanErrors, opts.ReportPath)
 	}
 	if fail > 0 {
 		return exitFindings
@@ -322,13 +337,15 @@ func loadRegistry(opts scanOptions) (*checks.Registry, error) {
 	return merged, nil
 }
 
-func countStatuses(findings []core.Finding) (pass, fail, manual, skipped, scanErrors int) {
+func countStatuses(findings []core.Finding) (pass, fail, manual, skipped, waived, scanErrors int) {
 	for _, f := range findings {
 		switch f.Status {
 		case core.StatusPass:
 			pass++
 		case core.StatusFail:
 			fail++
+		case core.StatusWaived:
+			waived++
 		case core.StatusManual:
 			manual++
 		case core.StatusSkipped:
@@ -337,7 +354,7 @@ func countStatuses(findings []core.Finding) (pass, fail, manual, skipped, scanEr
 			scanErrors++
 		}
 	}
-	return pass, fail, manual, skipped, scanErrors
+	return pass, fail, manual, skipped, waived, scanErrors
 }
 
 func printScanUsage(w io.Writer) {
@@ -356,8 +373,12 @@ func printScanUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  --insecure-skip-verify    Disable TLS certificate verification (stamped in report)")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Exit codes:")
-	_, _ = fmt.Fprintln(w, "  0  scan completed with no FAIL or ERROR findings")
-	_, _ = fmt.Fprintln(w, "  1  scan completed with at least one FAIL finding")
+	_, _ = fmt.Fprintln(w, "  0  scan completed with no unwaived FAIL or ERROR findings")
+	_, _ = fmt.Fprintln(w, "  1  scan completed with at least one unwaived FAIL finding")
 	_, _ = fmt.Fprintln(w, "  2  usage, configuration, input, or storage error")
-	_, _ = fmt.Fprintln(w, "  3  scan completed with no FAIL but at least one ERROR finding")
+	_, _ = fmt.Fprintln(w, "  3  scan completed with no unwaived FAIL but at least one ERROR finding")
+	_, _ = fmt.Fprintln(w, "")
+	_, _ = fmt.Fprintln(w, "Active waivers stored in --db are evaluated when the scan completes: a FAIL")
+	_, _ = fmt.Fprintln(w, "finding covered by an unexpired waiver is reported as WAIVED and does not")
+	_, _ = fmt.Fprintln(w, "trigger exit code 1. Expired waivers count as FAIL again.")
 }

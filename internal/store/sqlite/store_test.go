@@ -252,8 +252,8 @@ func TestSchemaVersionRecordedAndNewerVersionRejected(t *testing.T) {
 	if got := queryInt(t, st.writer, "PRAGMA user_version"); got != schemaVersion {
 		t.Fatalf("user_version = %d, want %d", got, schemaVersion)
 	}
-	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "2" {
-		t.Fatalf("schema_meta schema_version = %q, want 1", got)
+	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "3" {
+		t.Fatalf("schema_meta schema_version = %q, want 3", got)
 	}
 	if _, execErr := st.writer.ExecContext(ctx, `PRAGMA user_version = 99`); execErr != nil {
 		t.Fatal(execErr)

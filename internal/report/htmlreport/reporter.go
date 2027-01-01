@@ -42,6 +42,9 @@ type findingView struct {
 	StatusClass   string
 	Evidence      []evidenceRow
 	References    []referenceView
+	WaiverOwner   string
+	WaiverReason  string
+	WaiverExpires string
 }
 
 type targetView struct {
@@ -60,17 +63,18 @@ type countRow struct {
 }
 
 type reportView struct {
-	Version                 string
-	ScanID                  string
-	StartedAt               string
-	FinishedAt              string
-	ScanDigest              string
-	TLSVerificationDisabled bool
-	CustomChecksEnabled     bool
-	Targets                 []targetView
-	Findings                []findingView
-	StatusCounts            []countRow
-	SeverityCounts          []countRow
+	Version                    string
+	ScanID                     string
+	StartedAt                  string
+	FinishedAt                 string
+	ScanDigest                 string
+	TLSVerificationDisabled    bool
+	CustomChecksEnabled        bool
+	ReadWriteCredentialWarning string
+	Targets                    []targetView
+	Findings                   []findingView
+	StatusCounts               []countRow
+	SeverityCounts             []countRow
 }
 
 var severityClasses = map[core.Severity]string{
@@ -87,6 +91,7 @@ var statusClasses = map[core.Status]string{
 	core.StatusManual:  "st-manual",
 	core.StatusSkipped: "st-skipped",
 	core.StatusError:   "st-error",
+	core.StatusWaived:  "st-waived",
 }
 
 // Marshal renders a deterministic, self-contained HTML report. All dynamic
@@ -116,15 +121,16 @@ func WriteFile(path string, res core.ScanResult) error {
 
 func buildView(out core.ScanResult, digest string) reportView {
 	view := reportView{
-		Version:                 out.RoaguardVersion,
-		ScanID:                  out.ScanID,
-		StartedAt:               out.StartedAt.UTC().Format("2006-01-02T15:04:05Z"),
-		FinishedAt:              out.FinishedAt.UTC().Format("2006-01-02T15:04:05Z"),
-		ScanDigest:              digest,
-		TLSVerificationDisabled: out.TLSVerificationDisabled,
-		CustomChecksEnabled:     out.CustomChecksEnabled,
-		Targets:                 make([]targetView, 0, len(out.Targets)),
-		Findings:                make([]findingView, 0, len(out.Findings)),
+		Version:                    out.RoaguardVersion,
+		ScanID:                     out.ScanID,
+		StartedAt:                  out.StartedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		FinishedAt:                 out.FinishedAt.UTC().Format("2006-01-02T15:04:05Z"),
+		ScanDigest:                 digest,
+		TLSVerificationDisabled:    out.TLSVerificationDisabled,
+		CustomChecksEnabled:        out.CustomChecksEnabled,
+		ReadWriteCredentialWarning: out.ReadWriteCredentialWarning,
+		Targets:                    make([]targetView, 0, len(out.Targets)),
+		Findings:                   make([]findingView, 0, len(out.Findings)),
 	}
 	for _, t := range out.Targets {
 		view.Targets = append(view.Targets, targetView{
@@ -138,7 +144,7 @@ func buildView(out core.ScanResult, digest string) reportView {
 		})
 	}
 
-	statusOrder := []core.Status{core.StatusFail, core.StatusError, core.StatusManual, core.StatusPass, core.StatusSkipped}
+	statusOrder := []core.Status{core.StatusFail, core.StatusWaived, core.StatusError, core.StatusManual, core.StatusPass, core.StatusSkipped}
 	statusCounts := make(map[core.Status]int)
 	severityOrder := []core.Severity{core.SeverityCritical, core.SeverityHigh, core.SeverityMedium, core.SeverityLow, core.SeverityInfo}
 	severityCounts := make(map[core.Severity]int)
@@ -166,6 +172,11 @@ func buildView(out core.ScanResult, digest string) reportView {
 		}
 		if fv.StatusClass == "" {
 			fv.StatusClass = "st-unknown"
+		}
+		if f.Waiver != nil {
+			fv.WaiverOwner = f.Waiver.Owner
+			fv.WaiverReason = f.Waiver.Reason
+			fv.WaiverExpires = f.Waiver.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z")
 		}
 		for _, row := range f.RedactedEvidence {
 			keys := make([]string, 0, len(row))
@@ -228,6 +239,8 @@ tr:last-child td { border-bottom: 0; }
 .sev-medium, .st-manual { background: #b54708; }
 .sev-low, .st-pass { background: #1f6f43; }
 .sev-info, .st-skipped { background: #5b6b7a; }
+.st-waived { background: #6d28d9; }
+.warning { margin: .75rem 0; padding: .55rem .75rem; border-radius: .4rem; background: #7c2d12; color: #fff; font-weight: 600; font-size: .85rem; }
 .sev-unknown, .st-unknown { background: #374151; }
 details { margin-top: .3rem; }
 summary { cursor: pointer; color: #1d4ed8; font-size: .8rem; }
@@ -259,6 +272,7 @@ summary { cursor: pointer; color: #1d4ed8; font-size: .8rem; }
 {{if .TLSVerificationDisabled}}<span class="flag">TLS verification disabled</span>{{end}}
 {{if .CustomChecksEnabled}}<span class="flag">Custom checks enabled</span>{{end}}
 </div>
+{{if .ReadWriteCredentialWarning}}<div class="warning" role="note">{{.ReadWriteCredentialWarning}}</div>{{end}}
 </header>
 
 <section aria-label="Status summary">
@@ -298,6 +312,7 @@ summary { cursor: pointer; color: #1d4ed8; font-size: .8rem; }
 {{if .Reason}}<div>{{.Reason}}</div>{{end}}
 {{if .ErrorClass}}<div class="meta">Error class: {{.ErrorClass}}</div>{{end}}
 {{if .AdvisoryLabel}}<div class="meta">Advisory: {{.AdvisoryLabel}}</div>{{end}}
+{{if .WaiverOwner}}<div class="meta">WAIVED by {{.WaiverOwner}} until {{.WaiverExpires}}: {{.WaiverReason}}</div>{{end}}
 {{if .Remediation}}<div class="remediation"><strong>Remediation:</strong> {{.Remediation}}</div>{{end}}
 {{if .Evidence}}<details><summary>Evidence ({{len .Evidence}})</summary><ul class="evidence">{{range .Evidence}}<li><strong>{{.Key}}</strong>: {{.Value}}</li>{{end}}</ul></details>{{end}}
 {{if .References}}<ul class="refs">{{range .References}}<li>{{if .IsLink}}<a href="{{.Text}}" rel="noopener noreferrer">{{.Text}}</a>{{else}}{{.Text}}{{end}}</li>{{end}}</ul>{{end}}

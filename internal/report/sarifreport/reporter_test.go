@@ -239,7 +239,7 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 	}
 	validKinds := map[string]bool{
 		"notApplicable": true, "pass": true, "fail": true,
-		"review": true, "open": true, "informational": true,
+		"review": true, "open": true,
 	}
 	wantKind := map[string]string{
 		"PASS": "pass", "FAIL": "fail", "MANUAL": "review", "SKIPPED": "notApplicable", "ERROR": "open",
@@ -253,6 +253,86 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 		}
 		if r.Kind == "fail" && r.Properties.Status != "FAIL" {
 			t.Fatalf("status %q was falsely reported as kind fail", r.Properties.Status)
+		}
+	}
+}
+
+func TestSARIFWaivedFindingUsesStandardSuppressions(t *testing.T) {
+	res := fixtureResult()
+	expires := time.Date(2027, 1, 10, 0, 0, 0, 0, time.UTC)
+	res.Findings = append(res.Findings, core.Finding{
+		CheckID: "RG-MY-TLS-003", Target: "a-my", Title: "TLS certificate validity",
+		Severity: core.SeverityHigh, Domain: "tls", Kind: core.KindConfig,
+		Status: core.StatusWaived, Reason: "certificate expires soon", Remediation: "Renew certificate.",
+		Waiver: &core.WaiverAnnotation{
+			ID: "waiver-1", Owner: "dba-team", Reason: "tracked in CHG-42", ExpiresAt: expires,
+		},
+	})
+	data, err := Marshal(res)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Version string `json:"version"`
+		Runs    []struct {
+			Results []struct {
+				RuleID       string `json:"ruleId"`
+				Kind         string `json:"kind"`
+				Level        string `json:"level"`
+				Suppressions []struct {
+					Kind          string `json:"kind"`
+					Status        string `json:"status"`
+					Justification string `json:"justification"`
+				} `json:"suppressions"`
+				Properties struct {
+					Status          string `json:"status"`
+					WaiverOwner     string `json:"waiver_owner"`
+					WaiverReason    string `json:"waiver_reason"`
+					WaiverExpiresAt string `json:"waiver_expires_at"`
+				} `json:"properties"`
+			} `json:"results"`
+		} `json:"runs"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Version != "2.1.0" || len(doc.Runs) != 1 {
+		t.Fatalf("unexpected SARIF envelope: version=%q runs=%d", doc.Version, len(doc.Runs))
+	}
+	validKinds := map[string]bool{"notApplicable": true, "pass": true, "fail": true, "review": true, "open": true}
+	validLevels := map[string]bool{"none": true, "note": true, "warning": true, "error": true}
+	foundWaived := false
+	for _, r := range doc.Runs[0].Results {
+		if !validKinds[r.Kind] || !validLevels[r.Level] {
+			t.Fatalf("result %q has non-standard kind/level: kind=%q level=%q", r.RuleID, r.Kind, r.Level)
+		}
+		if r.RuleID != "RG-MY-TLS-003" {
+			continue
+		}
+		foundWaived = true
+		if r.Kind != "fail" || r.Level != "note" {
+			t.Fatalf("waived result = kind %q level %q, want fail/note", r.Kind, r.Level)
+		}
+		if len(r.Suppressions) != 1 {
+			t.Fatalf("waived result suppressions = %+v, want exactly one", r.Suppressions)
+		}
+		s := r.Suppressions[0]
+		if s.Kind != "external" || s.Status != "accepted" {
+			t.Fatalf("suppression = kind %q status %q, want external/accepted", s.Kind, s.Status)
+		}
+		if !strings.Contains(s.Justification, "dba-team") || !strings.Contains(s.Justification, "CHG-42") || !strings.Contains(s.Justification, "2027-01-10T00:00:00Z") {
+			t.Fatalf("suppression justification = %q", s.Justification)
+		}
+		if r.Properties.Status != "WAIVED" || r.Properties.WaiverOwner != "dba-team" || r.Properties.WaiverReason != "tracked in CHG-42" || r.Properties.WaiverExpiresAt != "2027-01-10T00:00:00Z" {
+			t.Fatalf("waived result properties = %+v", r.Properties)
+		}
+	}
+	if !foundWaived {
+		t.Fatal("waived finding missing from SARIF results")
+	}
+	for _, bad := range []string{`"kind": "waived"`, `"kind": "WAIVED"`, `"kind": "invalid"`} {
+		if strings.Contains(string(data), bad) {
+			t.Fatalf("non-standard SARIF kind in report: %s", bad)
 		}
 	}
 }

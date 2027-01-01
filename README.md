@@ -48,10 +48,11 @@ audit.
   `targets.yaml` (inventory and secret references only).
 - **Anti-SSRF and TLS verification:** DNS is resolved once, validated, and
   pinned for dialing. TLS certificate verification is enabled by default.
-- **Deterministic status algebra:** `PASS`, `FAIL`, `MANUAL`, `SKIPPED`,
-  `ERROR`. Missing privileges or failed queries never evaluate to `PASS`. CVE
-  advisories can never emit `FAIL` and are labeled *"unverified against
-  OS/distro backports"*.
+- **Deterministic status algebra:** `PASS`, `FAIL`, `WAIVED`, `MANUAL`,
+  `SKIPPED`, `ERROR`. Missing privileges or failed queries never evaluate to
+  `PASS`. CVE advisories can never emit `FAIL` and are labeled *"unverified
+  against OS/distro backports"*. Explicit, audited, expiring waivers only
+  suppress `FAIL` findings and keep them visible as `WAIVED`.
 - **No external benchmark dependency:** `benchmark_ref` is optional; automated
   checks cite official vendor documentation URLs.
 - **Static, CGO-free builds:** SQLite persistence (M1) uses pure-Go
@@ -111,8 +112,13 @@ or `postgresql`, with `--mode default` (zero-DDL, recommended) or `--mode full`
 (opt-in Mode B). The MySQL 8.0 compatibility harness runs only in the nightly
 workflow (`.github/workflows/mysql80-nightly.yml`), not in pull-request CI.
 
-Exit codes: `0` clean (no `FAIL`/`ERROR`), `1` at least one `FAIL`, `2`
-usage/config/storage error, `3` `ERROR` findings without `FAIL`.
+Exit codes: `0` clean (no unwaived `FAIL`/`ERROR`), `1` at least one
+unwaived `FAIL`, `2` usage/config/storage error, `3` `ERROR` findings without
+`FAIL`. `roaguard scan` evaluates active waivers stored in the same SQLite
+database when the scan completes: `FAIL` findings covered by an unexpired
+waiver are reported as `WAIVED` and do not trigger exit code `1`; expired
+waivers evaluate as `FAIL` again. Waived findings stay visible and are never
+hidden.
 
 ## License
 
