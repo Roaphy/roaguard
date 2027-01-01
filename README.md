@@ -6,6 +6,9 @@
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License: Apache-2.0"></a>
     <a href="https://github.com/Roaphy/roaguard/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/tests.yml?style=flat-square&amp;label=tests&amp;logo=github" alt="tests"></a>
     <a href="https://github.com/Roaphy/roaguard/actions/workflows/gate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/gate.yml?style=flat-square&amp;label=gate&amp;logo=github" alt="gate"></a>
+    <a href="https://github.com/Roaphy/roaguard/actions/workflows/webui.yml"><img src="https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/webui.yml?style=flat-square&amp;label=webui&amp;logo=github" alt="webui"></a>
+    <a href="https://github.com/Roaphy/roaguard/blob/main/go.mod"><img src="https://img.shields.io/github/go-mod/go-version/Roaphy/roaguard?style=flat-square&amp;color=00ADD8" alt="Go version"></a>
+    <a href="https://scorecard.dev/viewer/?uri=github.com/Roaphy/roaguard"><img src="https://api.scorecard.dev/projects/github.com/Roaphy/roaguard/badge" alt="OpenSSF Scorecard"></a>
   </p>
   <p><sub>A <a href="https://github.com/Roaphy">Roaphy</a> tool</sub></p>
 </div>
