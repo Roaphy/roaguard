@@ -685,7 +685,7 @@ func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *au
 		ReadWriteCredentialWarning string   `json:"read_write_credential_warning,omitempty"`
 	}
 	out := []engineMeta{
-<		{Engine: "mysql", Flavors: []string{"mysql", "percona", "pxc"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mysql?mode=default"},
+		{Engine: "mysql", Flavors: []string{"mysql", "percona", "pxc"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mysql?mode=default"},
 		{Engine: "postgresql", Flavors: []string{"postgresql"}, DefaultPort: 5432, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/postgresql?mode=default"},
 		{Engine: "mariadb", Flavors: []string{"mariadb"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mariadb?mode=default"},
 		{Engine: "proxysql", Flavors: []string{}, DefaultPort: 6032, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default", ReadWriteCredentialWarning: core.ReadWriteCredentialWarningText},
