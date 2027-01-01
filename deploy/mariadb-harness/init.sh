@@ -63,9 +63,9 @@ case "$HARNESS_PROFILE" in
     root_sql <<'SQL'
 CREATE USER IF NOT EXISTS 'weak_empty'@'%' IDENTIFIED BY '';
 CREATE USER IF NOT EXISTS ''@'%' IDENTIFIED BY 'WeakAnon1';
-SET GLOBAL old_passwords = 1;
+SET SESSION old_passwords = 1;
 CREATE USER IF NOT EXISTS 'weak_old'@'%' IDENTIFIED BY 'WeakOld1';
-SET GLOBAL old_passwords = 0;
+SET SESSION old_passwords = 0;
 CREATE USER IF NOT EXISTS 'weak_super'@'%' IDENTIFIED BY 'WeakSuper1';
 GRANT SUPER ON *.* TO 'weak_super'@'%';
 SQL
