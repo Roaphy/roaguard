@@ -398,6 +398,59 @@ func TestCompletedLiveJobIncludesSummaryCounts(t *testing.T) {
 	}
 }
 
+func TestScanListReturnsSummaryOnlyNoFindingBodies(t *testing.T) {
+	env := newTestEnv(t, false, nil)
+	cookie, _ := env.setupAndLogin(t)
+	now := time.Now().UTC()
+	seedWaiverAPIScan(t, env, now, core.TargetInfo{
+		Name: "db1", Engine: "mysql", Flavor: "mysql", Mode: core.ModeDefault, Version: "8.0.36", TLSVerified: true,
+	})
+	resp, data := doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/scans", nil, map[string]string{"Cookie": cookie})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("list scans status %d", resp.StatusCode)
+	}
+	var raw []map[string]any
+	if err := json.Unmarshal(data, &raw); err != nil {
+		t.Fatal(err)
+	}
+	if len(raw) != 1 {
+		t.Fatalf("list scans returned %d items, want 1: %s", len(raw), data)
+	}
+	item := raw[0]
+	if _, ok := item["findings"].(float64); !ok {
+		t.Fatalf("/api/v1/scans findings must be a summary count, got %T: %s", item["findings"], data)
+	}
+	allowed := map[string]bool{
+		"scan_id": true, "status": true, "targets": true, "started_at": true, "finished_at": true,
+		"roaguard_version": true, "findings": true, "counts": true, "scan_digest_sha256": true,
+		"read_write_credential_warning": true,
+	}
+	for key := range item {
+		if !allowed[key] {
+			t.Fatalf("/api/v1/scans leaks non-summary field %q: %s", key, data)
+		}
+	}
+	for _, leaked := range []string{"TLS required", "TLS is off", "Enable TLS.", waiverTestCheck, "RG-MY-TLS-002"} {
+		if strings.Contains(string(data), leaked) {
+			t.Fatalf("/api/v1/scans payload contains finding body text %q: %s", leaked, data)
+		}
+	}
+	// Full findings stay available from the report endpoint used by detail views.
+	resp, data = doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/scans/scan-waiver-1/report?format=json", nil, map[string]string{"Cookie": cookie})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("report status %d", resp.StatusCode)
+	}
+	var report struct {
+		Findings []reportFindingView `json:"findings"`
+	}
+	if err := json.Unmarshal(data, &report); err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Findings) != 2 {
+		t.Fatalf("report findings = %d, want 2 (full findings must remain on detail/report)", len(report.Findings))
+	}
+}
+
 func TestProxySQLFullWarningInAPISummaryAndReport(t *testing.T) {
 	env := newTestEnv(t, false, nil)
 	cookie, _ := env.setupAndLogin(t)

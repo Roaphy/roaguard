@@ -1,10 +1,12 @@
 name: release
 
-# Tag-triggered release: embeds the pinned Vite console, builds static
-# (CGO_ENABLED=0) binaries for linux/amd64, linux/arm64, darwin/arm64, and
-# windows/amd64 with version/commit/date ldflags, asserts ui=embedded in every
-# artifact, bundles SPDX/license notices and SHA-256 checksums, and publishes
-# a GitHub Release. Ready for v0.1.0 (push a v* tag).
+# Tag-triggered release: embeds the pinned Vite console, gates on the npm
+# audit and race-enabled webui tests, builds static (CGO_ENABLED=0) binaries
+# for linux/amd64, linux/arm64, darwin/arm64, and windows/amd64 with
+# version/commit/date ldflags, asserts ui=embedded in every artifact, bundles
+# SPDX/license notices and SHA-256 checksums, and publishes a GitHub Release.
+# The build job is read-only; only the publish job can write contents. Ready
+# for v0.1.0 (push a v* tag).
 
 on:
   push:
@@ -12,17 +14,19 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  release:
-    name: build and publish release
+  build:
+    name: build and verify release artifacts
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -49,6 +53,11 @@ jobs:
         with:
           go-version: '1.27.x'
           cache: true
+
+      # Publishing is gated on this race-enabled test run (plus the npm audit
+      # above): the publish job needs this build job to succeed.
+      - name: Test with race detector and embedded console
+        run: go test -race -tags webui ./...
 
       - name: Build static ui=embedded release binaries and archives
         run: |
@@ -113,6 +122,32 @@ jobs:
           (cd release && sha256sum roaguard-${VERSION}-*.tar.gz roaguard-${VERSION}-*.zip > SHA256SUMS)
           (cd release && sha256sum -c SHA256SUMS)
           ls -l release
+
+      - name: Upload release artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-assets
+          path: release/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: publish GitHub release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-assets
+          path: release
+
+      - name: Verify release checksums
+        working-directory: release
+        run: sha256sum -c SHA256SUMS
 
       - name: Publish GitHub Release
         env:

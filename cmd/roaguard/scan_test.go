@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -19,6 +20,7 @@ import (
 	"github.com/Roaphy/roaguard/internal/core"
 	"github.com/Roaphy/roaguard/internal/netguard"
 	"github.com/Roaphy/roaguard/internal/secrets"
+	"github.com/Roaphy/roaguard/internal/store"
 	"github.com/Roaphy/roaguard/internal/store/sqlite"
 )
 
@@ -307,6 +309,131 @@ func TestScanFailExitCodeAndStdoutReport(t *testing.T) {
 	}
 	if byID["RG-MY-NET-002"].Status != core.StatusPass {
 		t.Fatalf("RG-MY-NET-002 = %+v, want PASS", byID["RG-MY-NET-002"])
+	}
+}
+
+func TestScanActiveWaiversYieldExitZeroAndExpireToFail(t *testing.T) {
+	f := newCLIFixture(t)
+	col := newFakeMySQL(t, "OFF", "ON")
+	clock := time.Date(2026, 12, 30, 12, 0, 0, 0, time.UTC)
+	deps := testScanDeps(col)
+	deps.now = func() time.Time { return clock }
+
+	// Baseline scan discovers the failing check IDs (persisted FAIL findings).
+	var stdout, stderr bytes.Buffer
+	if code := runScanWith(scanArgs(f), &stdout, &stderr, deps); code != exitFindings {
+		t.Fatalf("baseline exit code = %d, want %d (stderr=%q)", code, exitFindings, stderr.String())
+	}
+	var baseline core.ScanResult
+	if err := json.Unmarshal(stdout.Bytes(), &baseline); err != nil {
+		t.Fatal(err)
+	}
+	var failedChecks []string
+	for _, finding := range baseline.Findings {
+		if finding.Status == core.StatusFail {
+			failedChecks = append(failedChecks, finding.CheckID)
+		}
+	}
+	if len(failedChecks) == 0 {
+		t.Fatal("baseline scan produced no FAIL findings")
+	}
+
+	// Store active waivers for every FAIL check ID in SQLite.
+	ctx := context.Background()
+	st, openErr := sqlite.Open(f.db, nil)
+	if openErr != nil {
+		t.Fatal(openErr)
+	}
+	for i, checkID := range failedChecks {
+		if err := st.CreateWaiver(ctx, store.WaiverRecord{
+			ID: fmt.Sprintf("waiver-cli-%d", i), Target: "my-target", CheckID: checkID,
+			Owner: "dba-team", Reason: "tracked in CHG-42",
+			ExpiresAt: clock.Add(24 * time.Hour), CreatedAt: clock, CreatedBy: "test",
+		}); err != nil {
+			_ = st.Close()
+			t.Fatal(err)
+		}
+	}
+	if closeErr := st.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+
+	// Only FAIL findings are waived now: exit 0 and the report shows WAIVED.
+	stdout.Reset()
+	stderr.Reset()
+	code := runScanWith(scanArgs(f, "--report", f.report), &stdout, &stderr, deps)
+	if code != exitOK {
+		t.Fatalf("waived scan exit code = %d, want %d (stderr=%q stdout=%q)", code, exitOK, stderr.String(), stdout.String())
+	}
+	if !strings.Contains(stdout.String(), fmt.Sprintf("waived=%d ", len(failedChecks))) {
+		t.Fatalf("waived scan summary missing waived count: %q", stdout.String())
+	}
+	data, readErr := os.ReadFile(f.report)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	var waivedResult core.ScanResult
+	if err := json.Unmarshal(data, &waivedResult); err != nil {
+		t.Fatal(err)
+	}
+	waivedCount := 0
+	for _, finding := range waivedResult.Findings {
+		if finding.Status == core.StatusWaived {
+			waivedCount++
+			if finding.Waiver == nil || finding.Waiver.Owner != "dba-team" {
+				t.Fatalf("waived finding missing annotation: %+v", finding)
+			}
+		}
+		if finding.Status == core.StatusFail {
+			t.Fatalf("unwaived FAIL finding in waived report: %+v", finding)
+		}
+	}
+	if waivedCount != len(failedChecks) {
+		t.Fatalf("waived findings = %d, want %d", waivedCount, len(failedChecks))
+	}
+	// Stored findings remain FAIL so expiry restores FAIL automatically.
+	reopened, reopenErr := sqlite.Open(f.db, nil)
+	if reopenErr != nil {
+		t.Fatal(reopenErr)
+	}
+	stored, listErr := reopened.ListFindings(ctx, "scan-cli-test")
+	if listErr != nil {
+		_ = reopened.Close()
+		t.Fatal(listErr)
+	}
+	if closeErr := reopened.Close(); closeErr != nil {
+		t.Fatal(closeErr)
+	}
+	storedFail := 0
+	for _, finding := range stored {
+		if finding.Status == core.StatusFail {
+			storedFail++
+		}
+	}
+	if storedFail != len(failedChecks) {
+		t.Fatalf("stored FAIL findings = %d, want %d (waivers must not rewrite stored findings)", storedFail, len(failedChecks))
+	}
+
+	// After expiry the same waivers no longer suppress FAIL: exit 1 again.
+	deps.now = func() time.Time { return clock.Add(48 * time.Hour) }
+	stdout.Reset()
+	stderr.Reset()
+	code = runScanWith(scanArgs(f, "--report", f.report), &stdout, &stderr, deps)
+	if code != exitFindings {
+		t.Fatalf("expired-waiver scan exit code = %d, want %d (stderr=%q)", code, exitFindings, stderr.String())
+	}
+	data, readErr = os.ReadFile(f.report)
+	if readErr != nil {
+		t.Fatal(readErr)
+	}
+	var expiredResult core.ScanResult
+	if err := json.Unmarshal(data, &expiredResult); err != nil {
+		t.Fatal(err)
+	}
+	for _, finding := range expiredResult.Findings {
+		if finding.Status == core.StatusWaived || finding.Waiver != nil {
+			t.Fatalf("expired waiver still annotated: %+v", finding)
+		}
 	}
 }
 

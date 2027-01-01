@@ -72,13 +72,22 @@ type sarifInvocation struct {
 }
 
 type sarifResult struct {
-	RuleID     string           `json:"ruleId"`
-	RuleIndex  int              `json:"ruleIndex"`
-	Kind       string           `json:"kind"`
-	Level      string           `json:"level"`
-	Message    sarifText        `json:"message"`
-	Locations  []sarifLocation  `json:"locations"`
-	Properties sarifResultProps `json:"properties"`
+	RuleID       string             `json:"ruleId"`
+	RuleIndex    int                `json:"ruleIndex"`
+	Kind         string             `json:"kind"`
+	Level        string             `json:"level"`
+	Message      sarifText          `json:"message"`
+	Locations    []sarifLocation    `json:"locations"`
+	Suppressions []sarifSuppression `json:"suppressions,omitempty"`
+	Properties   sarifResultProps   `json:"properties"`
+}
+
+// sarifSuppression is the standard SARIF 2.1.0 suppression object. Waivers
+// are reported with kind "external" and status "accepted".
+type sarifSuppression struct {
+	Kind          string `json:"kind"`
+	Status        string `json:"status,omitempty"`
+	Justification string `json:"justification,omitempty"`
 }
 
 type sarifLocation struct {
@@ -202,11 +211,17 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 			AdvisoryLabel:    f.AdvisoryLabel,
 			RedactedEvidence: f.RedactedEvidence,
 		}
+		var suppressions []sarifSuppression
 		if f.Waiver != nil {
 			props.WaiverOwner = f.Waiver.Owner
 			props.WaiverReason = f.Waiver.Reason
 			props.WaiverExpiresAt = f.Waiver.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z")
 			message += " (waived by " + f.Waiver.Owner + " until " + props.WaiverExpiresAt + ")"
+			suppressions = []sarifSuppression{{
+				Kind:          "external",
+				Status:        "accepted",
+				Justification: "Waived by " + f.Waiver.Owner + " until " + props.WaiverExpiresAt + ": " + f.Waiver.Reason,
+			}}
 		}
 		result := sarifResult{
 			RuleID:    f.CheckID,
@@ -221,7 +236,8 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 					Kind:               "database",
 				}},
 			}},
-			Properties: props,
+			Suppressions: suppressions,
+			Properties:   props,
 		}
 		results = append(results, result)
 	}
@@ -253,13 +269,16 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 	}, nil
 }
 
-// kindFor maps RoaGuard statuses to SARIF 2.1.0 result.kind values. Only a
-// real FAIL finding uses "fail"; MANUAL uses "review", SKIPPED uses
-// "notApplicable", and ERROR uses "open" (an unresolved evaluation error,
-// paired with level "error").
+// kindFor maps RoaGuard statuses to SARIF 2.1.0 result.kind values: "fail",
+// "open", "review", "pass", or "notApplicable". Only a real FAIL or WAIVED
+// finding uses "fail"; MANUAL uses "review", SKIPPED uses "notApplicable",
+// and ERROR uses "open" (an unresolved evaluation error, paired with level
+// "error"). A WAIVED finding keeps kind "fail" and carries a standard
+// result.suppressions entry (kind "external", status "accepted") with level
+// "note" so an accepted waiver stays visible without looking unwaived.
 func kindFor(status core.Status) string {
 	switch status {
-	case core.StatusFail:
+	case core.StatusFail, core.StatusWaived:
 		return "fail"
 	case core.StatusError:
 		return "open"
@@ -269,8 +288,6 @@ func kindFor(status core.Status) string {
 		return "pass"
 	case core.StatusSkipped:
 		return "notApplicable"
-	case core.StatusWaived:
-		return "review"
 	default:
 		return "open"
 	}

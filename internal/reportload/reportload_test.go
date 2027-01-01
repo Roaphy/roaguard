@@ -5,6 +5,7 @@ package reportload_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -129,6 +130,55 @@ func TestWaiversApplyActiveAndExpireToFail(t *testing.T) {
 				t.Fatalf("expired waiver annotation still present: %+v", f.Waiver)
 			}
 		}
+	}
+}
+
+func TestApplyWaiversOnlySuppressesFailFindings(t *testing.T) {
+	const target = "db1"
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	statuses := []core.Status{
+		core.StatusFail, core.StatusError, core.StatusManual, core.StatusSkipped, core.StatusPass,
+	}
+	findings := make([]core.Finding, 0, len(statuses))
+	waivers := make([]store.WaiverRecord, 0, len(statuses))
+	for i, status := range statuses {
+		checkID := fmt.Sprintf("RG-TEST-%03d", i)
+		findings = append(findings, core.Finding{
+			CheckID: checkID, Target: target, Title: "check " + checkID,
+			Severity: core.SeverityHigh, Domain: "test", Kind: core.KindConfig,
+			Status: status, Reason: "test", Remediation: "fix",
+		})
+		waivers = append(waivers, store.WaiverRecord{
+			ID: fmt.Sprintf("waiver-%d", i), Target: target, CheckID: checkID,
+			Owner: "dba-team", Reason: "accepted", ExpiresAt: now.Add(time.Hour), CreatedAt: now,
+		})
+	}
+
+	out := reportload.ApplyWaivers(findings, waivers, now)
+	if len(out) != len(findings) {
+		t.Fatalf("ApplyWaivers changed finding count: %d -> %d", len(findings), len(out))
+	}
+	for i, got := range out {
+		want := statuses[i]
+		if want == core.StatusFail {
+			if got.Status != core.StatusWaived || got.Waiver == nil {
+				t.Fatalf("FAIL finding %s = status %s waiver %+v, want WAIVED with annotation", got.CheckID, got.Status, got.Waiver)
+			}
+			if got.Waiver.Owner != "dba-team" || got.Waiver.Reason != "accepted" {
+				t.Fatalf("waiver annotation = %+v", got.Waiver)
+			}
+			continue
+		}
+		if got.Status != want || got.Waiver != nil {
+			t.Fatalf("non-FAIL finding %s (status %s) was changed by waiver: status=%s waiver=%+v", got.CheckID, want, got.Status, got.Waiver)
+		}
+	}
+	// Explicitly assert an ERROR finding is never masked as WAIVED.
+	if out[1].Status != core.StatusError || out[1].Status == core.StatusWaived || out[1].Waiver != nil {
+		t.Fatalf("ERROR finding masked by active waiver: %+v", out[1])
+	}
+	if findings[0].Status != core.StatusFail || findings[0].Waiver != nil {
+		t.Fatalf("ApplyWaivers mutated input finding: %+v", findings[0])
 	}
 }
 
