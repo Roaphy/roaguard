@@ -84,6 +84,32 @@ func TestM5cSourcesHaveNoInlineStylesOrUnsafeHTML(t *testing.T) {
 	}
 }
 
+// TestWebUINoticesIncludeFullOFL guards SIL OFL 1.1 compliance: the web
+// notices file must carry the full license text for both bundled fonts, not
+// only an SPDX tag or a pointer to a separate file.
+func TestWebUINoticesIncludeFullOFL(t *testing.T) {
+	root := repoRoot(t)
+	content, err := os.ReadFile(filepath.Join(root, "THIRD_PARTY_NOTICES_WEBUI"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(content)
+	for _, want := range []string{
+		"Inter Variable", "JetBrains Mono",
+		"SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007",
+		"PREAMBLE", "PERMISSION AND CONDITIONS", "PERMISSION & CONDITIONS",
+		"TERMINATION", "DISCLAIMER",
+		"THE FONT SOFTWARE IS PROVIDED \"AS IS\"",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("THIRD_PARTY_NOTICES_WEBUI missing %q", want)
+		}
+	}
+	if got := strings.Count(text, "SIL OPEN FONT LICENSE Version 1.1 - 26 February 2007"); got < 2 {
+		t.Errorf("THIRD_PARTY_NOTICES_WEBUI has %d full OFL headers, want 2", got)
+	}
+}
+
 // TestEmbeddedM5cAssetsStayAirGapped verifies that the embedded bundle used
 // with -tags webui remains ui=embedded, exposes only same-origin assets, and
 // ships no inline style tags or external asset URLs.
