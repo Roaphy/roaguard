@@ -18,7 +18,7 @@
       mode: full
       requires:
       - roaguard_meta.v_accounts
-      sql: SELECT account FROM roaguard_meta.v_accounts WHERE is_empty_auth = 1 LIMIT 100
+      sql: SELECT account FROM roaguard_meta.v_accounts WHERE is_empty_auth = 1 AND is_locked = 0 LIMIT 100
     projection:
     - account
   expected:

@@ -4,11 +4,9 @@ package mariadb
 
 import (
 	"context"
-	"crypto/sha1"
 	"crypto/tls"
 	"crypto/x509"
 	"database/sql"
-	"encoding/hex"
 	"log"
 	"os"
 	"testing"
@@ -16,40 +14,6 @@ import (
 
 	mysqldriver "github.com/go-sql-driver/mysql"
 )
-
-// probeNativePlugin replicates mysql_native_password but logs and acks any
-// continuation packet (MariaDB 11.4 zero-config shared-secret hypothesis).
-type probeNativePlugin struct{}
-
-func (probeNativePlugin) InitAuth(_ context.Context, authData []byte, auth *mysqldriver.AuthContext) ([]byte, error) {
-	password := auth.Password()
-	if password == "" || len(authData) < 20 {
-		return nil, nil
-	}
-	seed := authData[:20]
-	stage1 := sha1.Sum([]byte(password))
-	inner := sha1.New()
-	inner.Write(stage1[:])
-	scramble := sha1.Sum(append(append([]byte{}, seed...), inner.Sum(nil)...))
-	out := make([]byte, len(scramble))
-	for i := range scramble {
-		out[i] = scramble[i] ^ stage1[i]
-	}
-	return out, nil
-}
-
-func (probeNativePlugin) ContinuationAuth(_ context.Context, packet, _authData []byte, _auth *mysqldriver.AuthContext) ([]byte, error) {
-	preview := packet
-	if len(preview) > 16 {
-		preview = preview[:16]
-	}
-	log.Printf("probe continuation: len=%d head=%s", len(packet), hex.EncodeToString(preview))
-	return []byte{0x01}, nil
-}
-
-func init() {
-	mysqldriver.RegisterAuthPlugin("mysql_native_password", func() mysqldriver.AuthPlugin { return probeNativePlugin{} })
-}
 
 // TestLiveTLSProbe is an opt-in diagnostic (ROAGUARD_MARIADB_LIVE=1) used by
 // the Docker harness to surface the real driver/TLS error when connecting
