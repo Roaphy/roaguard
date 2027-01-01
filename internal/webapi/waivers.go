@@ -118,7 +118,7 @@ func (s *Server) handleCreateWaiver(w http.ResponseWriter, r *http.Request, info
 		writeError(w, http.StatusBadRequest, "bad_request", "expires_at must be in the future")
 		return
 	}
-	if _, err := s.getTarget(r.Context(), target); err != nil {
+	if _, terr := s.getTarget(r.Context(), target); terr != nil {
 		writeError(w, http.StatusBadRequest, "bad_request", "target not found: "+target)
 		return
 	}

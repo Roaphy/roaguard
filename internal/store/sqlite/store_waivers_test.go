@@ -4,6 +4,7 @@ package sqlite
 
 import (
 	"context"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -30,7 +31,7 @@ func TestV1ToV3WaiverMigrationAndCRUD(t *testing.T) {
 		Owner: "dba-team", Reason: "accepted risk until next maintenance",
 		ExpiresAt: now.Add(24 * time.Hour), CreatedAt: now, CreatedBy: "admin",
 	}
-	if err := st.CreateWaiver(ctx, waiver); err != nil {
+	if err = st.CreateWaiver(ctx, waiver); err != nil {
 		t.Fatalf("create waiver: %v", err)
 	}
 	waivers, err := st.ListWaivers(ctx)
@@ -41,17 +42,17 @@ func TestV1ToV3WaiverMigrationAndCRUD(t *testing.T) {
 		waivers[0].CheckID != "RG-MY-TLS-001" || !waivers[0].ExpiresAt.Equal(waiver.ExpiresAt) {
 		t.Fatalf("listed waivers = %+v", waivers)
 	}
-	if err := st.DeleteWaiver(ctx, "waiver-1"); err != nil {
+	if err = st.DeleteWaiver(ctx, "waiver-1"); err != nil {
 		t.Fatalf("delete waiver: %v", err)
 	}
-	if err := st.DeleteWaiver(ctx, "waiver-1"); err != store.ErrNotFound {
+	if err = st.DeleteWaiver(ctx, "waiver-1"); !errors.Is(err, store.ErrNotFound) {
 		t.Fatalf("second delete error = %v, want ErrNotFound", err)
 	}
 	// Existing scans and the audit chain still verify after the v3 migration.
-	if err := st.VerifyAuditChain(ctx); err != nil {
+	if err = st.VerifyAuditChain(ctx); err != nil {
 		t.Fatalf("audit chain after waiver CRUD: %v", err)
 	}
-	if _, err := st.GetScan(ctx, "scan-v1-1"); err != nil {
+	if _, err = st.GetScan(ctx, "scan-v1-1"); err != nil {
 		t.Fatalf("migrated scan missing: %v", err)
 	}
 }

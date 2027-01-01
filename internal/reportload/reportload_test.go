@@ -88,7 +88,7 @@ func TestWaiversApplyActiveAndExpireToFail(t *testing.T) {
 			} `json:"waiver"`
 		} `json:"findings"`
 	}
-	if err := json.Unmarshal(jsonBytes, &parsed); err != nil {
+	if err = json.Unmarshal(jsonBytes, &parsed); err != nil {
 		t.Fatal(err)
 	}
 	sawWaived := false
@@ -145,9 +145,9 @@ func TestProxySQLFullWarningSurvivesRender(t *testing.T) {
 		t.Fatalf("warning = %q", res.ReadWriteCredentialWarning)
 	}
 	for _, format := range []string{"json", "html", "sarif"} {
-		data, _, err := reportload.Render(format, res)
-		if err != nil {
-			t.Fatalf("%s render: %v", format, err)
+		data, _, rerr := reportload.Render(format, res)
+		if rerr != nil {
+			t.Fatalf("%s render: %v", format, rerr)
 		}
 		if !strings.Contains(string(data), core.ReadWriteCredentialWarningText) {
 			t.Fatalf("%s report dropped read_write_credential_warning", format)
