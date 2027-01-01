@@ -1,4 +1,4 @@
-Third-Party Software Notices — Web Console (M5b)
+Third-Party Software Notices — Web Console (M5c)
 ==================================================
 
 roaguard (Apache-2.0) embeds a React console built with Vite when compiled
@@ -20,6 +20,22 @@ web/package-lock.json (`npm ci` only; see web/package.json):
    License: MIT
    Source: https://github.com/facebook/react
    Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Bundled self-hosted fonts (no external CDN or font service is contacted;
+the .woff2 files are embedded in the release binary and served from `'self'`):
+
+4. Inter Variable (InterVariable.woff2)
+   License: SIL Open Font License, Version 1.1
+   Source: https://github.com/rsms/inter
+   Copyright (c) 2016 The Inter Project Authors (https://github.com/rsms/inter)
+   Full license text: web/src/assets/fonts/OFL-Inter.txt
+
+5. JetBrains Mono Regular and SemiBold (JetBrainsMono-Regular.woff2,
+   JetBrainsMono-SemiBold.woff2)
+   License: SIL Open Font License, Version 1.1
+   Source: https://github.com/JetBrains/JetBrainsMono
+   Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
+   Full license text: web/src/assets/fonts/OFL-JetBrainsMono.txt
 
 Build-time-only devDependencies (Vite, @vitejs/plugin-react, TypeScript,
 @types/*) are used to produce the bundle but their code is not shipped in

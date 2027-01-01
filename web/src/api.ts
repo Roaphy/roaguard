@@ -78,15 +78,32 @@ export interface FindingView {
   status: string;
   reason?: string;
   error_class?: string;
+  advisory_label?: string;
   redacted_evidence?: Array<Record<string, unknown>>;
   remediation: string;
   references?: string[];
   benchmark_ref?: string[];
 }
 
+export interface ReportTarget {
+  name: string;
+  engine: string;
+  flavor?: string;
+  mode?: string;
+  version?: string;
+  role?: string;
+  tls_verified?: boolean;
+}
+
 export interface ReportView {
+  schema_version?: number;
+  roaguard_version?: string;
   scan_id: string;
-  targets: Array<{ name: string; engine: string }>;
+  started_at?: string;
+  finished_at?: string;
+  tls_verification_disabled?: boolean;
+  scan_digest_sha256?: string;
+  targets: ReportTarget[];
   findings: FindingView[];
 }
 
@@ -237,6 +254,7 @@ export async function copyText(text: string): Promise<boolean> {
   } catch {
     const ta = document.createElement('textarea');
     ta.value = text;
+    ta.className = 'clipboard-fallback';
     document.body.appendChild(ta);
     ta.select();
     let ok = false;
