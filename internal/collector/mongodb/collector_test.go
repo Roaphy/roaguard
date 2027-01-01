@@ -116,6 +116,10 @@ func TestProjectCmdLineOptsWhitelist(t *testing.T) {
 	if byName["authorization"] != "enabled" || byName["tls_mode"] != "requireTLS" || byName["bind_ip"] != "127.0.0.1" || byName["enableLocalhostAuthBypass"] != "true" || byName["keyfile_configured"] != "true" {
 		t.Fatalf("projection wrong: %s", blob)
 	}
+	boolRes := bson.M{"parsedOptions": bson.M{"security": bson.M{"authorization": true}}}
+	if got := s.projectCmdLineOpts(boolRes, "authorization"); len(got) != 1 || got[0]["Value"] != "enabled" {
+		t.Fatalf("boolean authorization projection: %v", got)
+	}
 	one := s.projectCmdLineOpts(res, "tls_mode")
 	if len(one) != 1 || one[0]["Value"] != "requireTLS" {
 		t.Fatalf("$select projection wrong: %v", one)

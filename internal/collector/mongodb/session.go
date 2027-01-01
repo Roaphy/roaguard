@@ -328,6 +328,11 @@ func (s *session) projectCmdLineOpts(res bson.M, selectVar string) []map[string]
 	replication := subDoc(parsed, "replication")
 
 	authorization := stringVal(security["authorization"])
+	if authorization == "" && boolVal(security["authorization"]) {
+		// getCmdLineOpts may reflect --auth as boolean true rather than the
+		// config-file enum string "enabled".
+		authorization = "enabled"
+	}
 	if authorization == "" {
 		authorization = "disabled"
 	}
