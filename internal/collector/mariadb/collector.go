@@ -209,6 +209,10 @@ func buildTLSConfig(target collector.TargetSpec) (*tls.Config, error) {
 	verify := target.TLS.Verify && !target.TLS.InsecureSkipVerify
 	base := &tls.Config{
 		MinVersion: tls.VersionTLS12,
+		// MariaDB servers built against wolfSSL have a history of TLS 1.3
+		// handshake interop failures with Go clients ("invalid connection");
+		// TLS 1.2 remains fully strong with modern cipher suites.
+		MaxVersion: tls.VersionTLS12,
 		// #nosec G402 -- verification is disabled only by explicit target
 		// inventory opt-in, and the report stamps tls_verification_disabled.
 		InsecureSkipVerify: !verify,

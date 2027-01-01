@@ -79,6 +79,13 @@ write_targets "$TMP_DIR/targets-weak.yaml" 13308 default roaguard_scan "    tls:
 write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full "    tls:
       verify: false"
 
+probe_tls() {
+  echo "test-mariadb-harness: TLS probe inside hardened container"
+  docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
+    mariadb -h127.0.0.1 -uroaguard_scan -p"${ROAGUARD_SCAN_PASSWORD}" \
+    --ssl-ca=/harness-tls/ca.pem -e "SELECT VERSION()" || true
+}
+
 echo "test-mariadb-harness: starting MariaDB 11.4 hardened + 10.11 weak"
 docker compose -f "$COMPOSE_FILE" up -d --wait || {
   echo "--- mariadb-harness: container logs ---"
@@ -98,6 +105,7 @@ run_scan() {
 
 # Exit codes 1 (FAIL findings) and 3 (ERROR) are expected outcomes; verify
 # through the JSON reports instead of the process exit code.
+probe_tls
 set +e
 run_scan "$TMP_DIR/targets-hardened.yaml" "$TMP_DIR/hardened-default.json"; echo "hardened default scan exit=$?"
 run_scan "$TMP_DIR/targets-hardened-full.yaml" "$TMP_DIR/hardened-full.json"; echo "hardened full scan exit=$?"
