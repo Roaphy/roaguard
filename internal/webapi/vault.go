@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/aes"
 	"crypto/cipher"
+	"crypto/hkdf"
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
@@ -42,8 +43,8 @@ type Vault struct {
 	gcm   cipher.AEAD
 }
 
-// NewVault builds a Vault from a 32-byte key. The key ID is a fingerprint of
-// the key (first 8 bytes of its SHA-256, hex) stored with each credential;
+// NewVault builds a Vault from a 32-byte key. The key ID is an HKDF-derived
+// fingerprint of the key stored with each credential;
 // offline rotation to a new key is a deferred CLI subcommand.
 func NewVault(key []byte) (*Vault, error) {
 	if len(key) != keyLen {
@@ -57,11 +58,15 @@ func NewVault(key []byte) (*Vault, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create GCM: %w", err)
 	}
-	// codeql[go/weak-sensitive-data-hashing] Fingerprint of a random 32-byte key, used only as a public key identifier stored beside ciphertext — not password hashing.
-	sum := sha256.Sum256(key)
+	// Key identifier derived with HKDF (public fingerprint stored beside
+	// ciphertext to select the decrypting key; rotation is deferred).
+	fingerprint, hkdfErr := hkdf.Key(sha256.New, key, []byte("roaguard-credential-key-id-v1"), nil, 8)
+	if hkdfErr != nil {
+		return nil, fmt.Errorf("derive key id: %w", hkdfErr)
+	}
 	return &Vault{
 		key:   append([]byte(nil), key...),
-		keyID: hex.EncodeToString(sum[:8]),
+		keyID: hex.EncodeToString(fingerprint),
 		gcm:   gcm,
 	}, nil
 }
