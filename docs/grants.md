@@ -33,7 +33,7 @@ GRANT SELECT  ON pg_catalog.pg_hba_file_rules            TO roaguard_scan;
   `pg_read_server_files`, `pg_write_server_files`, `pg_stat_scan_tables`, and
   `pg_authid`.
 
-## Session guards applied by `roaguard`
+## Session guards applied by RoaGuard
 
 - **MySQL / Percona / PXC:** `START TRANSACTION READ ONLY` per fetch batch;
   `SET SESSION max_execution_time=<ms>` (SELECT-only timeout, verified in

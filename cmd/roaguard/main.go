@@ -35,7 +35,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 func printUsage(w io.Writer) {
-	_, _ = fmt.Fprintln(w, "roaguard - defensive, read-only database security configuration auditor")
+	_, _ = fmt.Fprintln(w, "RoaGuard - defensive, read-only database security configuration auditor")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Usage:")
 	_, _ = fmt.Fprintln(w, "  roaguard scan      Scan targets using allowlist and targets files")
