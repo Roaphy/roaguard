@@ -55,14 +55,14 @@ echo "test-mariadb-harness: building roaguard"
 CGO_ENABLED=0 go build -trimpath -o "$TMP_DIR/roaguard" ./cmd/roaguard
 
 write_targets() {
-  local path="$1" port="$2" mode="$3" user="$4" tls_extra="$5"
+  local path="$1" port="$2" mode="$3" user="$4" tls_extra="$5" host="${6:-127.0.0.1}"
   cat >"$path" <<EOF
 schema_version: 1
 targets:
   - name: mariadb-target
     engine: mariadb
     flavor: mariadb
-    host: 127.0.0.1
+    host: ${host}
     port: ${port}
     mode: ${mode}
     auth:
@@ -73,9 +73,9 @@ EOF
 }
 
 write_targets "$TMP_DIR/targets-hardened.yaml" 13307 default roaguard_scan "    tls:
-      ca_file: ${TLS_DIR}/ca.pem"
+      ca_file: ${TLS_DIR}/ca.pem" localhost
 write_targets "$TMP_DIR/targets-hardened-full.yaml" 13307 full roaguard_scan_full "    tls:
-      ca_file: ${TLS_DIR}/ca.pem"
+      ca_file: ${TLS_DIR}/ca.pem" localhost
 write_targets "$TMP_DIR/targets-weak.yaml" 13308 default roaguard_scan "    tls:
       verify: false"
 write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full "    tls:
@@ -86,6 +86,9 @@ probe_tls() {
   docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
     mariadb -h127.0.0.1 -uroaguard_scan -p"${ROAGUARD_SCAN_PASSWORD}" \
     --ssl-ca=/harness-tls/ca.pem -e "SELECT VERSION()" || true
+  echo "test-mariadb-harness: openssl STARTTLS probe"
+  printf 'Q\n' | openssl s_client -connect 127.0.0.1:13307 -starttls mysql \
+    -CAfile "$TLS_DIR/ca.pem" -verify_return_error -servername localhost 2>&1 | grep -E "Verify return code|Protocol|Cipher|subject=|issuer=" || true
 }
 
 echo "test-mariadb-harness: starting MariaDB 11.4 hardened + 10.11 weak"
