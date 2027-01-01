@@ -34,10 +34,12 @@ openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
 openssl req -newkey rsa:2048 -nodes \
   -subj "/CN=localhost" \
   -keyout "$TLS_DIR/server.key" -out "$TLS_DIR/server.csr" >/dev/null 2>&1
-printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >"$TLS_DIR/server.ext"
+printf '[v3]\nsubjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >"$TLS_DIR/server.ext"
 openssl x509 -req -in "$TLS_DIR/server.csr" \
   -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
-  -days 3650 -extfile "$TLS_DIR/server.ext" -out "$TLS_DIR/server.crt" >/dev/null 2>&1
+  -days 3650 -extfile "$TLS_DIR/server.ext" -extensions v3 -out "$TLS_DIR/server.crt" >/dev/null 2>&1
+echo "test-mariadb-harness: server certificate SANs:"
+openssl x509 -in "$TLS_DIR/server.crt" -noout -ext subjectAltName || true
 rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl"
 # MariaDB file-key-management encrypted key file. The plugin implements
 # legacy openssl EVP_BytesToKey with SHA1 (see plugin/file_key_management/
