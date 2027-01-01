@@ -190,6 +190,12 @@ func (r Resolver) Resolve(ctx context.Context, auth AuthSpec) (Credentials, erro
 	if err != nil {
 		return Credentials{}, err
 	}
+	if ref.Kind == KindStored {
+		if auth.storedPassword == "" {
+			return Credentials{}, fmt.Errorf("%w: stored credential is empty", ErrUnavailable)
+		}
+		return Credentials{Username: auth.Username, Password: NewValue(auth.storedPassword)}, nil
+	}
 	var (
 		val Value
 		res error

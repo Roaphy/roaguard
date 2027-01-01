@@ -100,6 +100,10 @@ func Scrub(s string, values ...Value) string {
 type RefKind string
 
 const (
+	// KindStored carries a password decrypted in-process by the scan
+	// coordinator from the encrypted credential vault; it is never persisted
+	// through this type and cannot be expressed in inventory files.
+	KindStored RefKind = "stored"
 	// KindEnv reads a secret from an environment variable.
 	KindEnv RefKind = "env"
 	// KindFile reads a secret from a restricted local file.
@@ -137,6 +141,16 @@ type AuthSpec struct {
 	PasswordEnv  string
 	VaultRef     string
 	PasswordFile string
+
+	storedPassword string
+}
+
+// NewStoredAuthSpec builds an AuthSpec carrying a password decrypted in
+// process (e.g. from the encrypted credential vault by the scan coordinator).
+// The password is only reachable via Reveal through the Resolver and masks
+// itself in logs/JSON like any other secret value.
+func NewStoredAuthSpec(username, password string) AuthSpec {
+	return AuthSpec{Username: username, storedPassword: password}
 }
 
 // ParseAuthJSON decodes an auth object from targets.yaml/targets JSON. A
@@ -165,6 +179,13 @@ func ParseAuthJSON(raw []byte) (AuthSpec, error) {
 
 // Ref validates that exactly one secret source is set and returns its Ref.
 func (a AuthSpec) Ref() (Ref, error) {
+	if a.PasswordEnv != "" || a.VaultRef != "" || a.PasswordFile != "" {
+		if a.storedPassword != "" {
+			return Ref{}, fmt.Errorf("%w: auth must set exactly one credential source", ErrInvalidRef)
+		}
+	} else if a.storedPassword != "" {
+		return Ref{Kind: KindStored, Target: a.Username}, nil
+	}
 	count := 0
 	var ref Ref
 	if a.PasswordEnv != "" {

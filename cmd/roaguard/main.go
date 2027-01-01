@@ -27,6 +27,10 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "scan":
 		return runScan(args[1:], stdout, stderr)
+	case "serve":
+		return runServe(args[1:], stdout, stderr)
+	case "report":
+		return runReport(args[1:], stdout, stderr)
 	case "grants":
 		return runGrants(args[1:], stdout, stderr)
 	case "init":
@@ -43,6 +47,8 @@ func printUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Usage:")
 	_, _ = fmt.Fprintln(w, "  roaguard scan      Scan targets using allowlist and targets files")
+	_, _ = fmt.Fprintln(w, "  roaguard serve     Run the local loopback HTTP console API (M5a)")
+	_, _ = fmt.Fprintln(w, "  roaguard report    Render a stored scan report from SQLite")
 	_, _ = fmt.Fprintln(w, "  roaguard grants    Print embedded least-privilege SQL grant scripts")
 	_, _ = fmt.Fprintln(w, "  roaguard init      Scaffold example allowlist.yaml and targets.yaml")
 	_, _ = fmt.Fprintln(w, "  roaguard version   Print build version information")

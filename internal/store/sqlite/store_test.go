@@ -252,7 +252,7 @@ func TestSchemaVersionRecordedAndNewerVersionRejected(t *testing.T) {
 	if got := queryInt(t, st.writer, "PRAGMA user_version"); got != schemaVersion {
 		t.Fatalf("user_version = %d, want %d", got, schemaVersion)
 	}
-	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "1" {
+	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "2" {
 		t.Fatalf("schema_meta schema_version = %q, want 1", got)
 	}
 	if _, execErr := st.writer.ExecContext(ctx, `PRAGMA user_version = 99`); execErr != nil {
@@ -462,7 +462,9 @@ func TestStoreRoundTripRedactionAndAudit(t *testing.T) {
 			}
 			t.Fatal(readErr)
 		}
-		for _, token := range banned {
+		// Raw scan checks canary values only: column/table names (e.g. the
+		// M5a api_tokens schema) legitimately appear in sqlite_master.
+		for _, token := range []string{"CANARY_SQLITE_MYSQL", "CANARY_SQLITE_PG", "CANARY_SQLITE_TOKEN", "CANARY_SQLITE_URI"} {
 			if strings.Contains(string(raw), token) {
 				t.Fatalf("sensitive token %q present in raw SQLite file %s", token, path+suffix)
 			}

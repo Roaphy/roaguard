@@ -20,6 +20,23 @@ import (
 	"github.com/Roaphy/roaguard/internal/store"
 )
 
+// Progress phases reported through Runner.Progress.
+const (
+	PhaseTargetStarted   = "target_started"
+	PhaseTargetCompleted = "target_completed"
+	PhaseCheckCompleted  = "check_completed"
+)
+
+// ProgressEvent describes scan progress for live consumers (e.g. the M5a
+// SSE coordinator). It carries only identifiers and statuses, never evidence.
+type ProgressEvent struct {
+	ScanID  string
+	Target  string
+	CheckID string
+	Phase   string
+	Status  core.Status
+}
+
 // Runner coordinates deterministic scan execution across one or more targets.
 type Runner struct {
 	Version             string
@@ -32,6 +49,8 @@ type Runner struct {
 	Store               store.Repository
 	CustomChecksEnabled bool
 	Now                 func() time.Time
+	// Progress, when non-nil, receives per-target and per-check progress.
+	Progress func(ProgressEvent)
 }
 
 // Run executes a scan for targets and returns a redacted ScanResult.
@@ -61,7 +80,9 @@ func (r *Runner) Run(ctx context.Context, scanID string, targets []collector.Tar
 		if !target.TLSVerified {
 			result.TLSVerificationDisabled = true
 		}
-		tInfo, findings := r.scanTarget(ctx, target, redactor, started)
+		r.reportProgress(ProgressEvent{ScanID: scanID, Target: target.Name, Phase: PhaseTargetStarted})
+		tInfo, findings := r.scanTarget(ctx, scanID, target, redactor, started)
+		r.reportProgress(ProgressEvent{ScanID: scanID, Target: target.Name, Phase: PhaseTargetCompleted})
 		result.Targets = append(result.Targets, tInfo)
 		result.Findings = append(result.Findings, findings...)
 	}
@@ -94,7 +115,7 @@ func (r *Runner) Run(ctx context.Context, scanID string, targets []collector.Tar
 	return result, nil
 }
 
-func (r *Runner) scanTarget(ctx context.Context, target collector.TargetSpec, redactor evidence.Redactor, scanTime time.Time) (core.TargetInfo, []core.Finding) {
+func (r *Runner) scanTarget(ctx context.Context, scanID string, target collector.TargetSpec, redactor evidence.Redactor, scanTime time.Time) (core.TargetInfo, []core.Finding) {
 	mode := target.Mode
 	if mode == "" {
 		mode = core.ModeDefault
@@ -152,6 +173,7 @@ func (r *Runner) scanTarget(ctx context.Context, target collector.TargetSpec, re
 			continue
 		}
 		f := r.evaluateOne(ctx, target, mode, tInfo.Flavor, parsedVer, caps, sess, factCache, chk, redactor, scanTime)
+		r.reportProgress(ProgressEvent{ScanID: scanID, Target: target.Name, CheckID: chk.ID, Phase: PhaseCheckCompleted, Status: f.Status})
 		findings = append(findings, f)
 	}
 	return tInfo, findings
@@ -321,4 +343,10 @@ func advisoryLabelIfNeeded(kind core.CheckKind) string {
 		return core.AdvisoryLabel
 	}
 	return ""
+}
+
+func (r *Runner) reportProgress(ev ProgressEvent) {
+	if r.Progress != nil {
+		r.Progress(ev)
+	}
 }
