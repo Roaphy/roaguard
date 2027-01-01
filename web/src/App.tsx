@@ -138,7 +138,7 @@ function GrantsViewer() {
 
   return (
     <div className="panel">
-      <h3 style={{ marginTop: 0 }}>Least-privilege GRANT script (embedded, read-only)</h3>
+      <h3 className="mt-0">Least-privilege GRANT script (embedded, read-only)</h3>
       <div className="form-row">
         <label>
           Engine
@@ -312,7 +312,7 @@ function TargetsView({ notify }: { notify: (msg: string) => void }) {
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Add target</h3>
+        <h3 className="mt-0">Add target</h3>
         <form className="form-row" onSubmit={create}>
           <label>Name<input required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} /></label>
           <label>
@@ -341,7 +341,7 @@ function TargetsView({ notify }: { notify: (msg: string) => void }) {
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Set stored credential (write-only)</h3>
+        <h3 className="mt-0">Set stored credential (write-only)</h3>
         <p className="small muted">
           Encrypted with AES-256-GCM outside SQLite when a server key is configured. The console never reads it back.
         </p>
@@ -456,7 +456,7 @@ function ScansView({ notify }: { notify: (m: string) => void }) {
       </div>
       {error && <p className="error-text small">{error}</p>}
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Launch scan</h3>
+        <h3 className="mt-0">Launch scan</h3>
         <div className="row">
           {targets.map((t) => (
             <label key={t.name} className="row small">
@@ -476,7 +476,7 @@ function ScansView({ notify }: { notify: (m: string) => void }) {
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Live stream {activeID ? `· ${activeID}` : ''}</h3>
+        <h3 className="mt-0">Live stream {activeID ? `· ${activeID}` : ''}</h3>
         {events.length === 0 ? (
           <p className="muted small">No stream yet. Start a scan or pick a running scan below.</p>
         ) : (
@@ -496,7 +496,7 @@ function ScansView({ notify }: { notify: (m: string) => void }) {
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Scan history</h3>
+        <h3 className="mt-0">Scan history</h3>
         <table>
           <thead>
             <tr>
@@ -601,13 +601,13 @@ function DashboardView({ go }: { go: (v: View) => void }) {
           <div className="stat-card" key={label}>
             <div className="n">{n}</div>
             <div className="label">{label}</div>
-            <div style={{ marginTop: 6 }}>{statusPill(label)}</div>
+            <div className="mt-6">{statusPill(label)}</div>
           </div>
         ))}
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Target × domain risk map</h3>
+        <h3 className="mt-0">Target × domain risk map</h3>
         <p className="muted small">Worst status per target and audit domain for the latest scan. The table is the accessible equivalent of the color grid.</p>
         {risk.targets.length === 0 ? (
           <p className="muted small">No findings to map yet.</p>
@@ -643,7 +643,7 @@ function DashboardView({ go }: { go: (v: View) => void }) {
       </div>
 
       <div className="panel">
-        <h3 style={{ marginTop: 0 }}>Recent scans</h3>
+        <h3 className="mt-0">Recent scans</h3>
         <table>
           <thead>
             <tr><th>Scan</th><th>Status</th><th>Targets</th><th>Started</th></tr>
@@ -659,7 +659,7 @@ function DashboardView({ go }: { go: (v: View) => void }) {
             ))}
           </tbody>
         </table>
-        <div className="row" style={{ marginTop: 10 }}>
+        <div className="row mt-10">
           <button className="btn" onClick={() => go('scans')}><IconScan /> Open scans</button>
           <button className="btn" onClick={() => go('findings')}><IconList /> Findings workbench</button>
         </div>
@@ -779,7 +779,7 @@ function FindingsView({ notify }: { notify: (m: string) => void }) {
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="check, target, title…" />
           </label>
         </div>
-        <div className="row" style={{ marginTop: 12 }}>
+        <div className="row mt-12">
           <span className="muted small">{findings.length} finding(s)</span>
           <span className="grow" />
           {(['html', 'json', 'sarif'] as const).map((f) => (
@@ -816,7 +816,7 @@ function FindingsView({ notify }: { notify: (m: string) => void }) {
           </thead>
           <tbody>
             {findings.map((f, i) => (
-              <tr key={`${f.check_id}-${f.target}-${i}`} onClick={() => setSelected(f)} style={{ cursor: 'pointer' }}>
+              <tr key={`${f.check_id}-${f.target}-${i}`} onClick={() => setSelected(f)} className="clickable">
                 <td>{statusPill(f.status)}</td>
                 <td className={`sev-${f.severity}`}>{f.severity}</td>
                 <td>{f.check_id}</td>
@@ -873,7 +873,11 @@ function FindingsView({ notify }: { notify: (m: string) => void }) {
               References:{' '}
               {selected.references.map((r, i) => (
                 <span key={i}>
-                  <a href={r} target="_blank" rel="noopener noreferrer">{r}</a>{' '}
+                  {r.startsWith('https://') ? (
+                    <a href={r} target="_blank" rel="noopener noreferrer">{r}</a>
+                  ) : (
+                    <span>{r}</span>
+                  )}{' '}
                 </span>
               ))}
             </div>
@@ -965,7 +969,7 @@ export default function App() {
         >
           <IconLock /> Log out
         </button>
-        <p className="small muted" style={{ padding: '0 8px' }}>
+        <p className="small muted sidebar-note">
           Read-only console · allowlist managed on disk
         </p>
       </aside>
@@ -976,11 +980,7 @@ export default function App() {
         {view === 'findings' && <FindingsView notify={notify} />}
       </main>
       {toast && (
-        <div
-          className="panel"
-          style={{ position: 'fixed', right: 18, bottom: 18, zIndex: 50, borderColor: 'var(--pass)' }}
-          role="status"
-        >
+        <div className="panel toast" role="status">
           {toast}
         </div>
       )}

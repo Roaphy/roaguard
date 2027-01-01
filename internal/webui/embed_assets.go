@@ -57,6 +57,14 @@ func (h *spaHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		h.file.ServeHTTP(w, r)
 		return
 	}
+	if err != nil {
+		// Missing files with an extension (including bundle assets) are a
+		// real 404 — never serve index.html in their place.
+		if strings.HasPrefix(clean, "assets/") || path.Ext(clean) != "" {
+			http.NotFound(w, r)
+			return
+		}
+	}
 	// SPA fallback: serve index.html for client-side routes.
 	r.URL.Path = "/index.html"
 	h.file.ServeHTTP(w, r)

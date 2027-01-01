@@ -315,6 +315,64 @@ func TestCSRFAndBearerExemption(t *testing.T) {
 	}
 }
 
+func TestSessionBootstrapRestoresCSRF(t *testing.T) {
+	env := newTestEnv(t, false, nil)
+	cookie, _ := env.setupAndLogin(t)
+	// Simulate a page reload: only the cookie survives; fetch a fresh CSRF
+	// token from the session endpoint and mutations work again.
+	resp, data := doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/auth/session", nil, map[string]string{"Cookie": cookie})
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("session bootstrap %d", resp.StatusCode)
+	}
+	var sess struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	_ = json.Unmarshal(data, &sess)
+	if sess.CSRFToken == "" {
+		t.Fatal("session endpoint returned no CSRF token")
+	}
+	resp, _ = doJSON(t, env.client, "POST", env.ts.URL+"/api/v1/targets",
+		map[string]any{"name": "db1", "engine": "mysql", "host": "127.0.0.1", "port": 3306},
+		map[string]string{"Cookie": cookie, "X-CSRF-Token": sess.CSRFToken})
+	if resp.StatusCode != http.StatusCreated {
+		t.Fatalf("mutation with bootstrapped CSRF status %d, want 201", resp.StatusCode)
+	}
+	// No CORS headers are ever emitted (same-origin only).
+	resp, _ = doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/auth/status", nil, map[string]string{"Origin": "http://127.0.0.1:8787"})
+	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("unexpected CORS header %q", got)
+	}
+}
+
+func TestUnknownAPIRouteReturnsJSON404WithWebUI(t *testing.T) {
+	env := newTestEnv(t, false, nil)
+	env.srv.cfg.WebUI = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte("<html>console</html>"))
+	})
+	// Rebuild the mux with the WebUI catch-all installed.
+	env.srv.mux = http.NewServeMux()
+	env.srv.registerRoutes()
+	env.ts.Close()
+	env.ts = httptest.NewServer(env.srv.Handler())
+	cookie, _ := env.setupAndLogin(t)
+	resp, data := doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/does-not-exist", nil, map[string]string{"Cookie": cookie})
+	if resp.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown API route status %d, want 404", resp.StatusCode)
+	}
+	if ct := resp.Header.Get("Content-Type"); !strings.Contains(ct, "application/json") {
+		t.Fatalf("unknown API route content-type %q, want JSON", ct)
+	}
+	if !strings.Contains(string(data), `"not_found"`) {
+		t.Fatalf("unknown API route body %q, want JSON error envelope", data)
+	}
+	// Non-API paths still reach the console handler.
+	resp, data = doJSON(t, env.client, "GET", env.ts.URL+"/some/spa/route", nil, nil)
+	if resp.StatusCode != http.StatusOK || !strings.Contains(string(data), "console") {
+		t.Fatalf("SPA route status %d body %q", resp.StatusCode, data)
+	}
+}
+
 func TestBearerNeverFromQueryString(t *testing.T) {
 	env := newTestEnv(t, false, nil)
 	_, _ = env.setupAndLogin(t)

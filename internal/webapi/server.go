@@ -260,7 +260,16 @@ func (s *Server) registerRoutes() {
 	m.HandleFunc("GET /api/v1/scans/{id}/report", s.withAuth(s.handleReport))
 	m.HandleFunc("GET /api/v1/grants/{engine}", s.withAuth(s.handleGrants))
 	if s.cfg.WebUI != nil {
-		m.Handle("/", s.cfg.WebUI)
+		ui := s.cfg.WebUI
+		// Unknown API routes must return the JSON error envelope, never the
+		// SPA index: the catch-all only serves non-API paths.
+		m.Handle("/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.URL.Path == "/api/v1" || strings.HasPrefix(r.URL.Path, "/api/v1/") || r.URL.Path == "/healthz" {
+				writeError(w, http.StatusNotFound, "not_found", "route not found")
+				return
+			}
+			ui.ServeHTTP(w, r)
+		}))
 	}
 }
 

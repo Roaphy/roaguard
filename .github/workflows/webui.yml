@@ -2,29 +2,14 @@ name: webui
 
 # M5b embedded console: lean npm tree, air-gapped bundle, strict CSP,
 # tagged-Go integration tests, and a hard ui=embedded release assertion.
+# Runs unconditionally on every PR/push so it can be a required status check
+# in the main-branch ruleset (a path-filtered check would never report on
+# unrelated PRs and would block them forever if required).
 
 on:
   pull_request:
-    paths:
-      - 'web/**'
-      - 'internal/webui/**'
-      - 'internal/webapi/**'
-      - 'internal/version/**'
-      - 'cmd/roaguard/**'
-      - '.github/workflows/webui.yml'
-      - 'NOTICE'
-      - 'THIRD_PARTY_NOTICES*'
   push:
     branches: [main]
-    paths:
-      - 'web/**'
-      - 'internal/webui/**'
-      - 'internal/webapi/**'
-      - 'internal/version/**'
-      - 'cmd/roaguard/**'
-      - '.github/workflows/webui.yml'
-      - 'NOTICE'
-      - 'THIRD_PARTY_NOTICES*'
   workflow_dispatch:
 
 permissions:

@@ -184,4 +184,20 @@ func TestEmbeddedConsoleWithRealRouterStrictCSP(t *testing.T) {
 	if r.StatusCode != http.StatusOK {
 		t.Fatalf("GET targets %d", r.StatusCode)
 	}
+
+	// Unknown API routes return the JSON 404 envelope, never index.html.
+	r, data = fetch(t, client, ts.URL+"/api/v1/does-not-exist", map[string]string{"Cookie": cookie})
+	if r.StatusCode != http.StatusNotFound {
+		t.Fatalf("unknown API route %d, want 404", r.StatusCode)
+	}
+	if ct := r.Header.Get("Content-Type"); !strings.Contains(ct, "application/json") || !strings.Contains(string(data), "not_found") {
+		t.Fatalf("unknown API route ct=%q body=%s", ct, data)
+	}
+
+	// Missing bundle assets are a real 404, not the SPA index.
+	assetRec := httptest.NewRecorder()
+	webui.Handler().ServeHTTP(assetRec, httptest.NewRequest(http.MethodGet, "/assets/missing.js", nil))
+	if assetRec.Code != http.StatusNotFound {
+		t.Fatalf("missing asset status %d, want 404", assetRec.Code)
+	}
 }

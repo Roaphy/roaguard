@@ -110,7 +110,7 @@ export function getCSRF(): string {
   return csrfToken;
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function rawRequest(method: string, path: string, body?: unknown): Promise<{ status: number; parsed: unknown }> {
   const headers: Record<string, string> = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
@@ -129,11 +129,39 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       parsed = null;
     }
   }
-  if (!resp.ok) {
-    const err = (parsed as { error?: { code?: string; message?: string } } | null)?.error;
-    throw new ApiError(resp.status, err?.code ?? 'error', err?.message ?? `request failed (${resp.status})`);
+  return { status: resp.status, parsed };
+}
+
+function errorOf(parsed: unknown): { code?: string; message?: string } | undefined {
+  return (parsed as { error?: { code?: string; message?: string } } | null)?.error;
+}
+
+// Refresh the memory-only CSRF token from the session endpoint. This is the
+// page-reload bootstrap: the session cookie survives reloads, the token in
+// JS memory does not, so App boot (and any csrf_failed self-heal) re-fetches
+// it here. Same-origin only; the API sends no CORS headers.
+async function refreshCSRF(): Promise<boolean> {
+  const { status, parsed } = await rawRequest('GET', '/api/v1/auth/session');
+  if (status !== 200) return false;
+  const token = (parsed as { csrf_token?: string } | null)?.csrf_token;
+  if (!token) return false;
+  csrfToken = token;
+  return true;
+}
+
+async function request<T>(method: string, path: string, body?: unknown, retried = false): Promise<T> {
+  const { status, parsed } = await rawRequest(method, path, body);
+  if (status >= 200 && status < 300) return parsed as T;
+  const err = errorOf(parsed);
+  // Self-heal a stale/missing CSRF token (e.g. after reload or token
+  // rotation) by re-bootstrapping from the session endpoint and retrying
+  // the mutation exactly once.
+  if (!retried && status === 403 && err?.code === 'csrf_failed' && path !== '/api/v1/auth/session') {
+    if (await refreshCSRF()) {
+      return request<T>(method, path, body, true);
+    }
   }
-  return parsed as T;
+  throw new ApiError(status, err?.code ?? 'error', err?.message ?? `request failed (${status})`);
 }
 
 export const api = {
