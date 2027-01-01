@@ -14,8 +14,7 @@ adminDb.createRole({
         "serverStatus",
         "hostInfo",
         "getCmdLineOpts",
-        "viewUser",
-        "viewUsers"
+        "viewUser"
       ]
     },
     {

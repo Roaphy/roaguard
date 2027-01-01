@@ -1,6 +1,6 @@
 # Phase 1 verification ledger
 
-Generated 2027-01-01 by `scripts/verify-ledger/verify.py`. Re-run it to refresh; it never guesses.
+Generated 2027-01-02 by `scripts/verify-ledger/verify.py`. Re-run it to refresh; it never guesses.
 
 **364 verified · 0 failed · 0 unavailable** (of 364 claims).
 
@@ -340,13 +340,13 @@ Source commits:
 | PX-3X-T-MAIN-MYSQL_USERS | main.mysql_users holds frontend users including password columns | VERIFIED | <https://proxysql.com/documentation/the-admin-schemas/> | ult* proxysql_plugin_get_mysql_users_snapshot() { return GloAdmin ? GloAdmin->get_mysql_users_snapshot() : nullptr; |
 | PX-3X-T-STATS-MYSQL-GLOBAL | stats.stats_mysql_global holds proxy runtime counters | VERIFIED | <https://proxysql.com/documentation/the-admin-schemas/stats/> | ors_reset = false; bool stats_mysql_global=false; bool stats_memory_metrics=false; bool stats_mysql_commands_counters=fa |
 | MO-7.0-PARAM-AUTHMECHS | security.authenticationMechanisms server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | {gte: 5000} configs: "security.authenticationMechanisms": description: "List of supported authentication mechanisms. Default is SCRA |
-| MO-7.0-PARAM-JAVASCRIPT | security.javascriptEnabled server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
+| MO-7.0-PARAM-JAVASCRIPT | security.javascriptEnabled YAML config option is defined (not a setParameter) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
 | MO-7.0-PARAM-LOCALHOST-BYPASS | security.enableLocalhostAuthBypass server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: yaml 'security.enableLocalhostAuthBypass': description: 'TODO' arg_vartype: String source: yaml |
 | MO-7.0-CMD-GETCMDLINEOPTS | getCmdLineOpts command is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/> | api_version: "" command_name: getCmdLineOpts namespace: ignored cpp_name: GetCmdLineOptsCommand repl |
 | MO-7.0-USER-SHOWCREDS-FLAG | usersInfo supports showCredentials:false (credentials never returned) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/usersInfo/> | fault: false showCredentials: description: >- Set the field to true to di |
 | MO-7.0-ROLE-CLUSTERMONITOR | builtin clusterMonitor role includes getParameter, serverStatus, hostInfo, getCmdLineOpts cluster actions | VERIFIED | <https://www.mongodb.com/docs/manual/reference/built-in-roles/#clusterMonitor> | *dbAdminRoleActions clusterMonitor: adminOnly: true roles: - role: read d |
 | MO-8.0-PARAM-AUTHMECHS | security.authenticationMechanisms server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | edact: false configs: "security.authenticationMechanisms": description: "List of supported authentication mechanisms. Default is SCRA |
-| MO-8.0-PARAM-JAVASCRIPT | security.javascriptEnabled server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
+| MO-8.0-PARAM-JAVASCRIPT | security.javascriptEnabled YAML config option is defined (not a setParameter) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
 | MO-8.0-PARAM-LOCALHOST-BYPASS | security.enableLocalhostAuthBypass server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: yaml 'security.enableLocalhostAuthBypass': description: 'TODO' arg_vartype: String source: yaml |
 | MO-8.0-CMD-GETCMDLINEOPTS | getCmdLineOpts command is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/> | api_version: "" command_name: getCmdLineOpts namespace: ignored cpp_name: GetCmdLineOptsCommand repl |
 | MO-8.0-USER-SHOWCREDS-FLAG | usersInfo supports showCredentials:false (credentials never returned) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/usersInfo/> | fault: false showCredentials: description: >- Set the field to true to di |

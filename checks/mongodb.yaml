@@ -220,7 +220,7 @@
     - id: var
       mode: any
       requires: []
-      sql: '{"getParameter":1,"javascriptEnabled":1,"$select":"javascriptEnabled"}'
+      sql: '{"getCmdLineOpts":1,"$select":"javascript_enabled"}'
     projection:
     - Variable_name
     - Value

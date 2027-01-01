@@ -92,7 +92,7 @@ func TestProjectConfigValue(t *testing.T) {
 	if got := projectConfigValue("masterauth", "s3cret"); got != "set" {
 		t.Fatalf("masterauth set: got %q", got)
 	}
-	if got := projectConfigValue("tls-protocols", ""); got != "TLSv1.0 TLSv1.1 TLSv1.2 TLSv1.3" {
+	if got := projectConfigValue("tls-protocols", ""); got != "TLSv1.0,TLSv1.1,TLSv1.2,TLSv1.3" {
 		t.Fatalf("tls-protocols empty normalization: got %q", got)
 	}
 	if got := projectConfigValue("protected-mode", "yes"); got != "yes" {

@@ -1,5 +1,5 @@
 {
-  "generated": "2027-01-01",
+  "generated": "2027-01-02",
   "source_commits": {
     "my80": "9fc8d60003b4eee32767c1e30942f222c3508c31",
     "my84": "14f6f5119f993f74a8514352108d9337182d5be5",
@@ -4002,7 +4002,7 @@
       "id": "MO-7.0-PARAM-JAVASCRIPT",
       "engine": "mongodb",
       "versions": "7.0",
-      "claim": "security.javascriptEnabled server parameter is defined",
+      "claim": "security.javascriptEnabled YAML config option is defined (not a setParameter)",
       "refs": [
         "https://www.mongodb.com/docs/manual/reference/parameters/"
       ],
@@ -4080,7 +4080,7 @@
       "id": "MO-8.0-PARAM-JAVASCRIPT",
       "engine": "mongodb",
       "versions": "8.0",
-      "claim": "security.javascriptEnabled server parameter is defined",
+      "claim": "security.javascriptEnabled YAML config option is defined (not a setParameter)",
       "refs": [
         "https://www.mongodb.com/docs/manual/reference/parameters/"
       ],

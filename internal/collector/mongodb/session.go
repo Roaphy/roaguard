@@ -307,6 +307,12 @@ func (s *session) projectCmdLineOpts(res bson.M, selectVar string) []map[string]
 		}
 	}
 	_, hasKeyFile := security["keyFile"]
+	// javascriptEnabled is a YAML config option (security.javascriptEnabled),
+	// not a getParameter/setParameter name; default scriptingEnabled=true.
+	javascriptEnabled := "true"
+	if v, present := security["javascriptEnabled"]; present {
+		javascriptEnabled = boolStr(boolVal(v))
+	}
 	vars := map[string]string{
 		"authorization":             authorization,
 		"enableLocalhostAuthBypass": boolStr(boolVal(security["enableLocalhostAuthBypass"])),
@@ -315,6 +321,7 @@ func (s *session) projectCmdLineOpts(res bson.M, selectVar string) []map[string]
 		"bind_ip":                   bindIP,
 		"tls_mode":                  tlsMode,
 		"replset_name":              stringVal(replication["replSetName"]),
+		"javascript_enabled":        javascriptEnabled,
 	}
 	if selectVar != "" {
 		if v, ok := vars[selectVar]; ok {

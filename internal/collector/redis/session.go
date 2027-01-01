@@ -280,9 +280,14 @@ func projectConfigValue(name, value string) string {
 		}
 		return strings.Join(parts, " ")
 	}
-	if lower == "tls-protocols" && strings.TrimSpace(value) == "" {
-		// Empty tls-protocols means all protocol versions are allowed.
-		return "TLSv1.0 TLSv1.1 TLSv1.2 TLSv1.3"
+	if lower == "tls-protocols" {
+		if strings.TrimSpace(value) == "" {
+			// Empty tls-protocols means all protocol versions are allowed.
+			return "TLSv1.0,TLSv1.1,TLSv1.2,TLSv1.3"
+		}
+		// CONFIG GET returns space-separated protocols; normalize to the
+		// comma-separated set form the evaluator's subset_of expects.
+		return strings.Join(strings.Fields(value), ",")
 	}
 	return value
 }
