@@ -52,7 +52,7 @@ func TestIsLoopbackListen(t *testing.T) {
 // `roaguard report` output is byte-for-byte identical to the HTTP download
 // for the same stored scan and format.
 func TestReportCLIByteIdenticalToAPI(t *testing.T) {
-	dir := t.TempDir()
+	dir := retryTempDir(t)
 	dbPath := filepath.Join(dir, "roaguard.db")
 
 	st, err := sqlite.Open(dbPath, nil)

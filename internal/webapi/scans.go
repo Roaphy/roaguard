@@ -111,8 +111,8 @@ func (c *Coordinator) emit(job *Job, ev Event) {
 		ev.Time = c.srv.now()
 	}
 	job.events = append(job.events, ev)
-	if len(job.events) > 1024 {
-		job.events = append([]Event(nil), job.events[len(job.events)-1024:]...)
+	if len(job.events) > maxReplayEvents {
+		job.events = append([]Event(nil), job.events[len(job.events)-maxReplayEvents:]...)
 	}
 	for ch := range job.subs {
 		select {
@@ -122,15 +122,65 @@ func (c *Coordinator) emit(job *Job, ev Event) {
 	}
 }
 
+// maxReplayEvents bounds the per-scan SSE replay buffer; older events are
+// dropped first (clients resume with Last-Event-ID or poll stored status).
+const maxReplayEvents = 1024
+
+// purgeExpiredLocked evicts finished jobs (and their replay buffers) older
+// than the configured retention. Completed scans remain in SQLite; only the
+// in-memory live view is dropped. Caller must hold c.mu.
+func (c *Coordinator) purgeExpiredLocked() {
+	retention := c.srv.cfg.JobRetention
+	if retention <= 0 {
+		return
+	}
+	now := c.srv.now()
+	for id, job := range c.jobs {
+		if job.Status != "running" && !job.FinishedAt.IsZero() && now.Sub(job.FinishedAt) > retention {
+			delete(c.jobs, id)
+			delete(c.cancels, id)
+		}
+	}
+}
+
+// subscribe registers a replay+live subscriber, enforcing the per-scan
+// subscriber cap. finished reports completion at snapshot time; the replay
+// slice is consistent with that snapshot (final event included).
+func (c *Coordinator) subscribe(job *Job, lastID int64) (ch chan Event, replay []Event, finished bool, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if len(job.subs) >= c.srv.cfg.MaxSSESubscribers {
+		return nil, nil, false, false
+	}
+	replay = make([]Event, 0)
+	for _, ev := range job.events {
+		if ev.Seq > lastID {
+			replay = append(replay, ev)
+		}
+	}
+	ch = make(chan Event, 64)
+	job.subs[ch] = struct{}{}
+	finished = job.Status != "running"
+	return ch, replay, finished, true
+}
+
+func (c *Coordinator) unsubscribe(job *Job, ch chan Event) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	delete(job.subs, ch)
+}
+
 func (c *Coordinator) getJob(id string) *Job {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.purgeExpiredLocked()
 	return c.jobs[id]
 }
 
 func (c *Coordinator) listJobs() []*Job {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.purgeExpiredLocked()
 	out := make([]*Job, 0, len(c.jobs))
 	for _, j := range c.jobs {
 		out = append(out, j)
@@ -179,6 +229,7 @@ func (c *Coordinator) Start(ctx context.Context, targets []string) (*Job, error)
 	jobCtx, cancel := context.WithCancel(c.srv.rootCtx)
 
 	c.mu.Lock()
+	c.purgeExpiredLocked()
 	for _, name := range targets {
 		if _, busy := c.active[name]; busy {
 			c.mu.Unlock()
@@ -516,10 +567,19 @@ func (s *Server) handleScanEvents(w http.ResponseWriter, r *http.Request, _ *aut
 		writeError(w, http.StatusInternalServerError, "internal", "streaming unsupported")
 		return
 	}
+	// Clear any server-level WriteTimeout for this long-lived stream so Go
+	// does not silently kill SSE mid-scan. Non-SSE routes keep the timeout.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Time{})
 	var lastID int64
 	if v := r.Header.Get("Last-Event-ID"); v != "" {
 		lastID, _ = strconv.ParseInt(v, 10, 64)
 	}
+	ch, replay, finishedAtSnapshot, subscribed := s.coord.subscribe(job, lastID)
+	if !subscribed {
+		writeError(w, http.StatusTooManyRequests, "too_many_streams", "too many concurrent streams for this scan")
+		return
+	}
+	defer s.coord.unsubscribe(job, ch)
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
@@ -536,23 +596,6 @@ func (s *Server) handleScanEvents(w http.ResponseWriter, r *http.Request, _ *aut
 		}
 		return err == nil
 	}
-
-	s.coord.mu.Lock()
-	replay := make([]Event, 0)
-	for _, ev := range job.events {
-		if ev.Seq > lastID {
-			replay = append(replay, ev)
-		}
-	}
-	ch := make(chan Event, 64)
-	job.subs[ch] = struct{}{}
-	finishedAtSnapshot := job.Status != "running"
-	s.coord.mu.Unlock()
-	defer func() {
-		s.coord.mu.Lock()
-		delete(job.subs, ch)
-		s.coord.mu.Unlock()
-	}()
 
 	for _, ev := range replay {
 		if !writeEvent(ev) {

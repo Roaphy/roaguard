@@ -75,8 +75,10 @@ roaguard serve \
 
 - **First-run setup:** If no admin exists, `serve` generates a random one-time
   setup token (32 bytes, base64url), prints it **once** to stderr, and keeps
-  only its SHA-256 hash in memory with a 15-minute expiry. Restarting before
-  setup prints a new token.
+  only its SHA-256 hash in memory with a 15-minute expiry. The token is
+  compared in constant time and invalidated immediately on first successful
+  use; it is never written to SQLite or audit logs. Restarting before setup
+  prints a new token.
   `POST /api/v1/auth/setup` consumes the token and creates the single local
   admin (`admin`) with a password. Setup is rejected after the admin exists.
 - **Admin password:** stored in self-describing format
@@ -203,9 +205,15 @@ downloads do not depend on report files on disk.
   `text/event-stream` events with `id`, `event`, and JSON `data`: `scan.started`,
   `target.started`, `target.progress`, `target.completed`, `scan.completed`,
   and `scan.error`. Events carry counts and sanitized status only, never raw
-  evidence or credentials. A sequence number and small in-memory replay buffer
-  support `Last-Event-ID` reconnects; a 15-second comment heartbeat keeps the
-  stream alive. Session-cookie auth is used by browser `EventSource`; bearer
+  evidence or credentials. A sequence number and a bounded in-memory replay
+  buffer (1,024 events per scan, oldest dropped first) support
+  `Last-Event-ID` reconnects; a 15-second comment heartbeat keeps the stream
+  alive. The SSE handler clears the server `WriteTimeout` deadline for its
+  stream (`http.NewResponseController(w).SetWriteDeadline(time.Time{})`) so
+  long scans are never cut mid-stream. Concurrent streams per scan are capped
+  (8, excess gets `429`), and finished jobs — with their replay buffers — are
+  evicted after a retention TTL (default 5 minutes; completed scans remain in
+  SQLite). Session-cookie auth is used by browser `EventSource`; bearer
   clients can use streaming `fetch` or poll `GET /api/v1/scans/{scan_id}`.
 - **Status:** `GET /api/v1/scans` and `GET /api/v1/scans/{scan_id}` return
   active job state or stored completed scan summaries. When a scan finishes,

@@ -57,7 +57,12 @@ type Config struct {
 	MaxConcurrent      int
 	PasswordIterations int
 	Heartbeat          time.Duration
-	Now                func() time.Time
+	// JobRetention bounds how long finished in-memory scan jobs (and their
+	// SSE replay buffers) are kept after completion. Default 5 minutes.
+	JobRetention time.Duration
+	// MaxSSESubscribers caps concurrent SSE streams per scan. Default 8.
+	MaxSSESubscribers int
+	Now               func() time.Time
 }
 
 // Server is the M5a HTTP API.
@@ -110,6 +115,15 @@ func New(cfg Config) (*Server, error) {
 	}
 	if cfg.Heartbeat == 0 {
 		cfg.Heartbeat = 15 * time.Second
+	}
+	if cfg.JobRetention == 0 {
+		cfg.JobRetention = 5 * time.Minute
+	}
+	if cfg.MaxSSESubscribers == 0 {
+		cfg.MaxSSESubscribers = 8
+	}
+	if cfg.MaxSSESubscribers < 1 {
+		return nil, fmt.Errorf("webapi: max SSE subscribers must be positive")
 	}
 	if cfg.Now == nil {
 		cfg.Now = time.Now

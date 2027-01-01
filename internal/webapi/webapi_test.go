@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -218,6 +219,23 @@ func TestSetupTokenOneTime(t *testing.T) {
 	}
 	if _, ok := env.srv.SetupToken(); ok {
 		t.Fatal("setup token still available after setup")
+	}
+	// The raw token must never reach SQLite-backed records or audit details.
+	admin, err := env.store.GetAdmin(context.Background(), "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(admin.PasswordHash, token) {
+		t.Fatal("setup token present in stored admin record")
+	}
+	events, err := env.store.ListAuditEvents(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ev := range events {
+		if strings.Contains(ev.Detail, token) || strings.Contains(ev.Actor, token) {
+			t.Fatal("setup token present in audit log")
+		}
 	}
 }
 
@@ -459,6 +477,146 @@ func TestConcurrentScanSameTarget409(t *testing.T) {
 		t.Fatalf("second scan status %d, want 409", resp.StatusCode)
 	}
 	close(release)
+}
+
+func TestSSESurvivesWriteTimeout(t *testing.T) {
+	reg, err := checks.LoadBuiltin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	lc, err := lifecycle.LoadEmbedded()
+	if err != nil {
+		t.Fatal(err)
+	}
+	mem := store.NewMemStore(nil)
+	release := make(chan struct{})
+	collectors := fakeCollectors("db1")
+	collectors["mysql"] = &blockingCollector{release: release, inner: collectors["mysql"]}
+	srv, err := New(Config{
+		Store: mem, Allowlist: testAllowlist(t), Collectors: collectors,
+		Registry: reg, Lifecycle: lc, PasswordIterations: 1000,
+		Heartbeat: 10 * time.Millisecond,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A short global WriteTimeout must not kill the SSE stream: the handler
+	// clears its write deadline via ResponseController.
+	httpSrv := &http.Server{Handler: srv.Handler(), WriteTimeout: 75 * time.Millisecond, ReadHeaderTimeout: 5 * time.Second}
+	go func() { _ = httpSrv.Serve(ln) }()
+	defer func() { _ = httpSrv.Close() }()
+	base := "http://" + ln.Addr().String()
+	client := &http.Client{}
+
+	token, _ := srv.SetupToken()
+	doJSON(t, client, "POST", base+"/api/v1/auth/setup",
+		map[string]any{"setup_token": token, "password": "correct-horse-12"}, nil)
+	resp, data := doJSON(t, client, "POST", base+"/api/v1/auth/login",
+		map[string]any{"username": "admin", "password": "correct-horse-12"}, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("login %d %s", resp.StatusCode, data)
+	}
+	var cookie string
+	for _, c := range resp.Cookies() {
+		cookie = c.Name + "=" + c.Value
+	}
+	var loginBody struct {
+		CSRFToken string `json:"csrf_token"`
+	}
+	_ = json.Unmarshal(data, &loginBody)
+	h := map[string]string{"Cookie": cookie, "X-CSRF-Token": loginBody.CSRFToken}
+	doJSON(t, client, "POST", base+"/api/v1/targets",
+		map[string]any{"name": "db1", "engine": "mysql", "host": "127.0.0.1", "port": 3306, "username": "scanner"}, h)
+	resp, data = doJSON(t, client, "POST", base+"/api/v1/scans",
+		map[string]any{"targets": []string{"db1"}}, h)
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("start scan %d %s", resp.StatusCode, data)
+	}
+	var started struct {
+		ScanID string `json:"scan_id"`
+	}
+	_ = json.Unmarshal(data, &started)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, _ := http.NewRequestWithContext(ctx, "GET", base+"/api/v1/scans/"+started.ScanID+"/events", nil)
+	req.Header.Set("Cookie", cookie)
+	sseResp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = sseResp.Body.Close() }()
+	// Hold the scan well past the 75ms WriteTimeout, then release it.
+	time.Sleep(300 * time.Millisecond)
+	close(release)
+	sawCompleted := false
+	scanner := bufio.NewScanner(sseResp.Body)
+	scanner.Buffer(make([]byte, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		if strings.Contains(scanner.Text(), "scan.completed") {
+			sawCompleted = true
+			break
+		}
+	}
+	if !sawCompleted {
+		t.Fatalf("SSE stream died before scan.completed (scanner err=%v)", scanner.Err())
+	}
+}
+
+func TestSubscriberCapAndJobEviction(t *testing.T) {
+	env := newTestEnv(t, false, nil)
+	release := make(chan struct{})
+	inner := env.srv.cfg.Collectors["mysql"]
+	env.srv.cfg.Collectors["mysql"] = &blockingCollector{release: release, inner: inner}
+	cookie, csrf := env.setupAndLogin(t)
+	doJSON(t, env.client, "POST", env.ts.URL+"/api/v1/targets",
+		map[string]any{"name": "db1", "engine": "mysql", "host": "127.0.0.1", "port": 3306, "username": "scanner"},
+		map[string]string{"Cookie": cookie, "X-CSRF-Token": csrf})
+	resp, data := doJSON(t, env.client, "POST", env.ts.URL+"/api/v1/scans",
+		map[string]any{"targets": []string{"db1"}}, map[string]string{"Cookie": cookie, "X-CSRF-Token": csrf})
+	if resp.StatusCode != http.StatusAccepted {
+		t.Fatalf("start %d %s", resp.StatusCode, data)
+	}
+	var started struct {
+		ScanID string `json:"scan_id"`
+	}
+	_ = json.Unmarshal(data, &started)
+	job := env.srv.Coordinator().getJob(started.ScanID)
+	if job == nil {
+		t.Fatal("job missing")
+	}
+	// Cap enforcement: MaxSSESubscribers defaults to 8 in test env config.
+	for i := 0; i < env.srv.cfg.MaxSSESubscribers; i++ {
+		if _, _, _, ok := env.srv.Coordinator().subscribe(job, 0); !ok {
+			t.Fatalf("subscribe %d rejected below cap", i)
+		}
+	}
+	if _, _, _, ok := env.srv.Coordinator().subscribe(job, 0); ok {
+		t.Fatal("subscribe above cap accepted")
+	}
+	close(release)
+	deadline := time.Now().Add(5 * time.Second)
+	for time.Now().Before(deadline) {
+		env.srv.Coordinator().mu.Lock()
+		status := job.Status
+		env.srv.Coordinator().mu.Unlock()
+		if status == "completed" {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	// Backdate completion past retention; next lookup must evict the job.
+	env.srv.Coordinator().mu.Lock()
+	job.FinishedAt = env.srv.now().Add(-2 * time.Hour)
+	env.srv.Coordinator().mu.Unlock()
+	if got := env.srv.Coordinator().getJob(started.ScanID); got != nil {
+		t.Fatal("expired job was not evicted")
+	}
 }
 
 func TestScanCompletionAndSSE(t *testing.T) {

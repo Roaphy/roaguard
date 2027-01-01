@@ -207,6 +207,11 @@ func runServeWith(args []string, stdout, stderr io.Writer, notify func(ctx conte
 		Addr:              opts.Listen,
 		Handler:           srv.Handler(),
 		ReadHeaderTimeout: 10 * time.Second,
+		// WriteTimeout bounds non-streaming responses. The SSE handler
+		// explicitly clears its write deadline (see handleScanEvents), so
+		// long-running scan streams are never killed by this timeout.
+		WriteTimeout: 60 * time.Second,
+		IdleTimeout:  2 * time.Minute,
 	}
 	if opts.TLSCert != "" {
 		server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12}

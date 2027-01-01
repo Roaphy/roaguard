@@ -50,9 +50,34 @@ type cliFixture struct {
 	report    string
 }
 
+// retryTempDir is like t.TempDir but cleans up with bounded retries. On
+// Windows, a newly created SQLite DB/report file can be transiently locked
+// for a few hundred ms by real-time AV/indexing after the store pools are
+// already closed (verified: -wal/-shm are gone immediately after runScan
+// returns; the DB simply obtained a transient handle), which makes
+// t.TempDir's single RemoveAll occasionally fail with "directory not empty".
+func retryTempDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "roaguard-cli-test-")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		var rmErr error
+		for attempt := 0; attempt < 20; attempt++ {
+			if rmErr = os.RemoveAll(dir); rmErr == nil {
+				return
+			}
+			time.Sleep(100 * time.Millisecond)
+		}
+		t.Errorf("cleanup %s: %v", dir, rmErr)
+	})
+	return dir
+}
+
 func newCLIFixture(t *testing.T) cliFixture {
 	t.Helper()
-	dir := t.TempDir()
+	dir := retryTempDir(t)
 	f := cliFixture{
 		dir:       dir,
 		allowlist: filepath.Join(dir, "allowlist.yaml"),
