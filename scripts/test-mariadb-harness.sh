@@ -68,8 +68,10 @@ write_targets "$TMP_DIR/targets-hardened.yaml" 13307 default roaguard_scan "    
       ca_file: ${TLS_DIR}/ca.pem"
 write_targets "$TMP_DIR/targets-hardened-full.yaml" 13307 full roaguard_scan_full "    tls:
       ca_file: ${TLS_DIR}/ca.pem"
-write_targets "$TMP_DIR/targets-weak.yaml" 13308 default roaguard_scan ""
-write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full ""
+write_targets "$TMP_DIR/targets-weak.yaml" 13308 default roaguard_scan "    tls:
+      verify: false"
+write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full "    tls:
+      verify: false"
 
 echo "test-mariadb-harness: starting MariaDB 11.4 hardened + 10.11 weak"
 docker compose -f "$COMPOSE_FILE" up -d --wait || {

@@ -358,7 +358,10 @@ func (s *session) SelfCheck(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("full-mode self-check requires admin credentials that can read main.global_variables: %w", err)
 		}
-		if len(res.Rows) > 0 && valueString(res.Rows[0], "is_default_admin") == "1" {
+		if len(res.Rows) == 0 {
+			return errors.New("full-mode self-check requires admin credentials (admin-admin_credentials row not readable: stats-tier credential cannot read main config; use mode=default or supply admin credentials)")
+		}
+		if valueString(res.Rows[0], "is_default_admin") == "1" {
 			return errors.New("refusing to scan with the factory-default admin:admin credential; set a dedicated non-default admin credential")
 		}
 		return nil
@@ -366,8 +369,14 @@ func (s *session) SelfCheck(ctx context.Context) error {
 	if _, _, err := s.query(ctx, "SELECT Variable_Name FROM stats.stats_mysql_global LIMIT 0", 4); err != nil {
 		return fmt.Errorf("default-mode self-check requires stats credentials that can read stats.stats_mysql_global: %w", err)
 	}
-	if _, _, err := s.query(ctx, "SELECT variable_name FROM main.global_variables LIMIT 0", 4); err == nil {
-		return errors.New("default mode requires stats-only credentials (main.global_variables is readable: account is admin-tier; use mode=full explicitly)")
+	// Stats sessions execute against a separate statsdb that also contains a
+	// compatibility global_variables shim table, so "no error" on
+	// main.global_variables does NOT imply admin tier. The distinguishing
+	// probe is the existence of the admin-admin_credentials row itself
+	// (name only; its value is never selected).
+	res, _, err := s.query(ctx, "SELECT variable_name FROM main.global_variables WHERE variable_name = 'admin-admin_credentials' LIMIT 1", 4)
+	if err == nil && len(res.Rows) > 0 {
+		return errors.New("default mode requires stats-only credentials (admin config readable: account is admin-tier; use mode=full explicitly)")
 	}
 	return nil
 }
@@ -379,7 +388,9 @@ var capabilityProbes = []struct {
 	{name: "proxysql.stats_mysql_global", query: "SELECT Variable_Name FROM stats.stats_mysql_global LIMIT 0"},
 	{name: "proxysql.stats_proxysql_global", query: "SELECT Variable_Name FROM stats.stats_proxysql_global LIMIT 0"},
 	{name: "proxysql.stats_tls_certificates", query: "SELECT cert_type FROM stats.stats_tls_certificates LIMIT 0"},
-	{name: "proxysql.main_global_variables", query: "SELECT variable_name FROM main.global_variables LIMIT 0"},
+	// Row-existence probe: stats sessions see a global_variables shim
+	// without config rows, so LIMIT 0 would falsely report admin-tier access.
+	{name: "proxysql.main_global_variables", query: "SELECT variable_name FROM main.global_variables WHERE variable_name = 'admin-admin_credentials' LIMIT 1"},
 	{name: "proxysql.main_mysql_users", query: "SELECT username FROM main.mysql_users LIMIT 0"},
 	{name: "proxysql.main_mysql_servers", query: "SELECT hostgroup FROM main.mysql_servers LIMIT 0"},
 	{name: "proxysql.main_mysql_query_rules", query: "SELECT rule_id FROM main.mysql_query_rules LIMIT 0"},
@@ -392,8 +403,13 @@ var capabilityProbes = []struct {
 func (s *session) Capabilities(ctx context.Context) (collector.Capabilities, error) {
 	caps := make(collector.Capabilities)
 	for _, probe := range capabilityProbes {
-		_, class, err := s.query(ctx, probe.query, 4)
+		res, class, err := s.query(ctx, probe.query, 4)
 		if err == nil {
+			// main_global_variables is an existence probe (see SelfCheck):
+			// stats sessions query a shim table with no config rows.
+			if probe.name == "proxysql.main_global_variables" && len(res.Rows) == 0 {
+				continue
+			}
 			caps[probe.name] = true
 			continue
 		}

@@ -19,6 +19,10 @@ services:
       HARNESS_PROFILE: mariadb-hardened
     ports:
       - "127.0.0.1:13307:3306"
+    # secure_file_priv must exist (and normalize) for MariaDB's entrypoint
+    # config check (mariadbd --verbose --help) to succeed.
+    tmpfs:
+      - /var/lib/mysql-files:mode=750
     volumes:
       - ../../grants/mariadb-default.sql:/grants/mariadb-default.sql:ro
       - ../../grants/mariadb-full-views.sql:/grants/mariadb-full-views.sql:ro

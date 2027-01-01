@@ -160,9 +160,17 @@ func (c *Collector) Connect(ctx context.Context, target collector.TargetSpec) (c
 }
 
 func (c *Collector) driverConfig(target collector.TargetSpec, port int, creds secrets.Credentials) (*mysqldriver.Config, error) {
-	tlsCfg, err := buildTLSConfig(target)
-	if err != nil {
-		return nil, err
+	// MariaDB servers without TLS configured do not offer a TLS upgrade at
+	// all (unlike MySQL's auto-CA). An explicit tls.verify=false (with no
+	// insecure-skip opt-in and no certificate material) means plaintext by
+	// inventory intent; every other shape requests TLS as before.
+	var tlsCfg *tls.Config
+	if target.TLS.Verify || target.TLS.InsecureSkipVerify || target.TLS.CAFile != "" || target.TLS.ClientCertFile != "" || target.TLS.ClientKeyFile != "" {
+		var err error
+		tlsCfg, err = buildTLSConfig(target)
+		if err != nil {
+			return nil, err
+		}
 	}
 	dialer := netguard.NewDialer(c.Allowlist)
 	dialer.DialTimeout = c.dialTimeout()
@@ -190,6 +198,10 @@ func (c *Collector) driverConfig(target collector.TargetSpec, port int, creds se
 	cfg.AllowOldPasswords = false
 	cfg.AllowFallbackToPlaintext = false
 	cfg.InterpolateParams = false
+	// MariaDB's default account plugin is mysql_native_password; the driver
+	// refuses it unless explicitly allowed. Legacy mysql_old_password stays
+	// refused above.
+	cfg.AllowNativePasswords = true
 	return cfg, nil
 }
 

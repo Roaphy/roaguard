@@ -14,7 +14,7 @@ case "$ROAGUARD_SCAN_PASSWORD" in
 esac
 
 root_sql() {
-  mariadb --protocol=socket -uroot "$@"
+  mariadb --protocol=socket -uroot -p"${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}" "$@"
 }
 
 mkdir -p /var/lib/mysql-files
@@ -61,7 +61,9 @@ case "$HARNESS_PROFILE" in
     root_sql <<'SQL'
 CREATE USER IF NOT EXISTS 'weak_empty'@'%' IDENTIFIED BY '';
 CREATE USER IF NOT EXISTS ''@'%' IDENTIFIED BY 'WeakAnon1';
-CREATE USER IF NOT EXISTS 'weak_old'@'%' IDENTIFIED VIA mysql_old_password USING '5c77a0d8c9a2f7e4';
+SET GLOBAL old_passwords = 1;
+CREATE USER IF NOT EXISTS 'weak_old'@'%' IDENTIFIED BY 'WeakOld1';
+SET GLOBAL old_passwords = 0;
 CREATE USER IF NOT EXISTS 'weak_super'@'%' IDENTIFIED BY 'WeakSuper1';
 GRANT SUPER ON *.* TO 'weak_super'@'%';
 SQL

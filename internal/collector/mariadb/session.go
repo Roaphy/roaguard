@@ -32,8 +32,15 @@ type queryResult struct {
 }
 
 func (s *session) applySessionGuards(ctx context.Context, maxExecutionTimeMS, lockWaitTimeoutSec int) error {
+	// MariaDB has no max_execution_time (MySQL-only); its equivalent is
+	// max_statement_time in seconds (double). Verified against MariaDB
+	// server sources for 10.11 and 11.4 (sql/sys_vars.cc).
+	maxStatementSeconds := float64(maxExecutionTimeMS) / 1000.0
+	if maxStatementSeconds < 0.001 {
+		maxStatementSeconds = 0.001
+	}
 	guards := []string{
-		fmt.Sprintf("SET SESSION max_execution_time = %d", maxExecutionTimeMS),
+		fmt.Sprintf("SET SESSION max_statement_time = %g", maxStatementSeconds),
 		fmt.Sprintf("SET SESSION lock_wait_timeout = %d", lockWaitTimeoutSec),
 	}
 	for _, stmt := range guards {
@@ -188,8 +195,10 @@ func (s *session) SelfCheck(ctx context.Context) error {
 
 // Fingerprint reads the server version, flavor, role, and TLS cipher state.
 func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error) {
+	// MariaDB has no super_read_only variable (MySQL-only); role derives
+	// from read_only alone.
 	res, _, err := s.query(ctx,
-		"SELECT VERSION() AS version, @@version_comment AS version_comment, @@read_only AS read_only, @@super_read_only AS super_read_only",
+		"SELECT VERSION() AS version, @@version_comment AS version_comment, @@read_only AS read_only",
 		4)
 	if err != nil {
 		return collector.Fingerprint{}, fmt.Errorf("fingerprint query: %w", err)
@@ -208,15 +217,13 @@ func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error
 		return collector.Fingerprint{}, err
 	}
 	role := "primary"
-	if valueTruthy(row, "read_only") || valueTruthy(row, "super_read_only") {
+	if valueTruthy(row, "read_only") {
 		role = "replica"
 	}
-	tlsRes, _, tlsErr := s.query(ctx, "SHOW SESSION STATUS LIKE 'Ssl_cipher'", 4)
-	if tlsErr != nil {
-		return collector.Fingerprint{}, fmt.Errorf("read tls status: %w", tlsErr)
-	}
+	// Best-effort: cipher status naming varies by build; a missing status
+	// variable must not fail fingerprinting (checks use variables, not this).
 	cipher := ""
-	if len(tlsRes.Rows) > 0 {
+	if tlsRes, _, tlsErr := s.query(ctx, "SHOW SESSION STATUS LIKE 'Ssl_cipher'", 4); tlsErr == nil && len(tlsRes.Rows) > 0 {
 		cipher = valueString(tlsRes.Rows[0], "Value")
 	}
 	return collector.Fingerprint{
