@@ -25,3 +25,25 @@ var PostgreSQLDefault string
 //
 //go:embed postgresql-full-auth-state.sql
 var PostgreSQLFullAuthState string
+
+// MariaDBDefault is the zero-DDL default grant script for MariaDB.
+//
+//go:embed mariadb-default.sql
+var MariaDBDefault string
+
+// MariaDBFullViews is the opt-in Mode B views script for MariaDB.
+//
+//go:embed mariadb-full-views.sql
+var MariaDBFullViews string
+
+// ProxySQLDefault is the stats-only (default tier) setup script for ProxySQL 3.x.
+//
+//go:embed proxysql-default.sql
+var ProxySQLDefault string
+
+// ProxySQLFullViews is the opt-in admin-credential (full tier) setup script
+// for ProxySQL 3.x. Despite the name it contains admin-SQL guidance, not views:
+// ProxySQL's admin interface has no SQL GRANT/view model for its config tier.
+//
+//go:embed proxysql-full-views.sql
+var ProxySQLFullViews string

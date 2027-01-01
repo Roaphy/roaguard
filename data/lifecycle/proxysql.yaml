@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+# ProxySQL lifecycle metadata (M6a).
+# Source: ProxySQL documentation / release notes (proxysql.com). The vendor
+# does not publish a fixed EOL date for the 3.0 series in the sources audited
+# for M6a, so no eol_date is asserted here (supported=true only); re-audit
+# against vendor release notes before adding one. 2.0 is end-of-life and
+# 3.1/4.x innovation lines are intentionally out of M6a scope.
+engine: proxysql
+as_of: "2027-01-01"
+source: "https://proxysql.com/documentation/releases/"
+source_kind: vendor
+stale_after_days: 180
+lines:
+  - cycle: "3.0"
+    lts: true
+    supported: true
+    latest_known_minor: "3.0.10"

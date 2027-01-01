@@ -48,6 +48,18 @@ var (
 		"password_hash":         true,
 		"hash":                  true,
 		"salt":                  true,
+		// MariaDB global_priv contains the raw Priv JSON (hashes + auth
+		// plugin configuration); it must never reach evidence.
+		"priv":        true,
+		"global_priv": true,
+		// ProxySQL admin credential material (M6a two-tier collector).
+		"admin-admin_credentials": true,
+		"admin-stats_credentials": true,
+		"admin_credentials":       true,
+		"stats_credentials":       true,
+		"mysql-monitor_password":  true,
+		"monitor_password":        true,
+		"mysql-monitor_username":  true,
 	}
 
 	// Substrings that trigger column removal unless explicitly listed in safeMetadataColumns.
@@ -62,6 +74,9 @@ var (
 		"credential",
 		"auth_string",
 		"conninfo",
+		"monitor_password",
+		"priv_json",
+		"global_priv",
 	}
 
 	// Verified non-secret metadata/boolean columns exempt from substring denial.
@@ -200,6 +215,18 @@ func (r Redactor) sanitize(rows []map[string]any, allow map[string]string, enfor
 			break
 		}
 		clean := make(map[string]any)
+		// Row-level safeguard for key/value shaped rows (e.g. ProxySQL
+		// global_variables): when the row names a credential variable, its
+		// value cell must never survive into evidence.
+		sensitiveValueRow := false
+		for k, v := range row {
+			norm := strings.ToLower(strings.TrimSpace(k))
+			if norm == "variable_name" || norm == "name" {
+				if s, ok := v.(string); ok && IsSensitiveColumn(s) {
+					sensitiveValueRow = true
+				}
+			}
+		}
 		for k, v := range row {
 			norm := strings.ToLower(strings.TrimSpace(k))
 			outKey := k
@@ -209,6 +236,13 @@ func (r Redactor) sanitize(rows []map[string]any, allow map[string]string, enfor
 					continue
 				}
 				outKey = canon
+			}
+			if sensitiveValueRow && (norm == "variable_value" || norm == "value") {
+				if !strippedSeen[k] {
+					strippedSeen[k] = true
+					res.StrippedColumns = append(res.StrippedColumns, k)
+				}
+				continue
 			}
 			if IsSensitiveColumn(norm) {
 				if !strippedSeen[k] {

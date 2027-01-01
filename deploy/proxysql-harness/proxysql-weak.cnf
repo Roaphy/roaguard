@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0
+# ProxySQL 3.0 weak harness profile: factory-default credentials remain in
+# the admin credential lists (scanner authenticates as the named secondary
+# roaguard_admin account, which the default-credential check must flag).
+admin_variables =
+{
+  admin_credentials = "admin:admin;roaguard_admin:harness-admin-weak"
+  stats_credentials = "stats:stats"
+  mysql_ifaces = "0.0.0.0:6032"
+}
+
+mysql_variables =
+{
+  monitor_username = "monitor"
+  monitor_password = "monitor"
+  interfaces = "0.0.0.0:6033"
+}
+
+mysql_servers =
+(
+  { address = "127.0.0.1" , port = 3306 , hostgroup = 0 }
+)
+
+mysql_users =
+(
+  { username = "appuser" , password = "appplaintext" , default_hostgroup = 0 }
+)

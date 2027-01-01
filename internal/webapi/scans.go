@@ -627,6 +627,24 @@ func (s *Server) handleScanEvents(w http.ResponseWriter, r *http.Request, _ *aut
 	}
 }
 
+// handleEnginesMeta lists scan engines, flavors, and grant modes so UIs can
+// discover them without hardcoding backend knowledge.
+func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *authInfo) {
+	type engineMeta struct {
+		Engine     string   `json:"engine"`
+		Flavors    []string `json:"flavors"`
+		GrantModes []string `json:"grant_modes"`
+		GrantPath  string   `json:"grant_path"`
+	}
+	out := []engineMeta{
+		{Engine: "mysql", Flavors: []string{"mysql", "percona", "pxc"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mysql?mode=default"},
+		{Engine: "postgresql", Flavors: []string{"postgresql"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/postgresql?mode=default"},
+		{Engine: "mariadb", Flavors: []string{"mariadb"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mariadb?mode=default"},
+		{Engine: "proxysql", Flavors: []string{}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default"},
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"engines": out})
+}
+
 func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, info *authInfo) {
 	id := r.PathValue("id")
 	format := strings.ToLower(r.URL.Query().Get("format"))
@@ -686,6 +704,26 @@ func (s *Server) handleGrants(w http.ResponseWriter, r *http.Request, _ *authInf
 			script = grants.PostgreSQLDefault
 		case "full":
 			script = grants.PostgreSQLFullAuthState
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "mariadb":
+		switch mode {
+		case "default":
+			script = grants.MariaDBDefault
+		case "full":
+			script = grants.MariaDBFullViews
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "proxysql":
+		switch mode {
+		case "default":
+			script = grants.ProxySQLDefault
+		case "full":
+			script = grants.ProxySQLFullViews
 		default:
 			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
 			return

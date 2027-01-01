@@ -23,15 +23,16 @@ import (
 func Prepare(res core.ScanResult) core.ScanResult {
 	redactor := evidence.NewRedactor()
 	out := core.ScanResult{
-		SchemaVersion:           core.SchemaVersion,
-		RoaguardVersion:         res.RoaguardVersion,
-		ScanID:                  res.ScanID,
-		StartedAt:               res.StartedAt.UTC(),
-		FinishedAt:              res.FinishedAt.UTC(),
-		TLSVerificationDisabled: res.TLSVerificationDisabled,
-		CustomChecksEnabled:     res.CustomChecksEnabled,
-		Targets:                 make([]core.TargetInfo, len(res.Targets)),
-		Findings:                make([]core.Finding, len(res.Findings)),
+		SchemaVersion:              core.SchemaVersion,
+		RoaguardVersion:            res.RoaguardVersion,
+		ScanID:                     res.ScanID,
+		StartedAt:                  res.StartedAt.UTC(),
+		FinishedAt:                 res.FinishedAt.UTC(),
+		TLSVerificationDisabled:    res.TLSVerificationDisabled,
+		CustomChecksEnabled:        res.CustomChecksEnabled,
+		ReadWriteCredentialWarning: res.ReadWriteCredentialWarning,
+		Targets:                    make([]core.TargetInfo, len(res.Targets)),
+		Findings:                   make([]core.Finding, len(res.Findings)),
 	}
 	copy(out.Targets, res.Targets)
 	sort.Slice(out.Targets, func(i, j int) bool {

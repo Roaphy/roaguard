@@ -68,6 +68,49 @@ func TestSanitizeRowsStripsSensitiveColumnsEvenWhenAllowlisted(t *testing.T) {
 	}
 }
 
+func TestSanitizeRowsStripsMariaDBPrivAndProxySQLCredentials(t *testing.T) {
+	r := NewRedactor()
+	rows := []map[string]any{
+		{
+			"account":                 "app@%",
+			"Priv":                    `{"plugin":"mysql_native_password","authentication_string":"CANARY_PRIV_JSON"}`,
+			"priv":                    "CANARY_PRIV",
+			"global_priv":             "CANARY_GLOBAL_PRIV",
+			"admin-admin_credentials": "admin:CANARY_ADMIN_PW",
+			"admin-stats_credentials": "stats:CANARY_STATS_PW",
+			"mysql-monitor_password":  "CANARY_MONITOR_PW",
+			"variable_name":           "admin-admin_credentials",
+			"variable_value":          "admin:CANARY_ADMIN_PW",
+			"is_empty_auth":           true,
+		},
+	}
+	allowed := []string{
+		"account", "Priv", "priv", "global_priv",
+		"admin-admin_credentials", "admin-stats_credentials", "mysql-monitor_password",
+		"variable_name", "variable_value", "is_empty_auth",
+	}
+	res := r.SanitizeRows(rows, allowed)
+	got := res.Rows[0]
+	// Case-insensitive column denial: MariaDB returns the JSON column as "Priv".
+	for _, banned := range []string{"Priv", "priv", "global_priv", "admin-admin_credentials", "admin-stats_credentials", "mysql-monitor_password"} {
+		if _, exists := got[banned]; exists {
+			t.Fatalf("sensitive column %q leaked: %#v", banned, got)
+		}
+	}
+	blob, err := json.Marshal(res.Rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, canary := range []string{"CANARY_PRIV_JSON", "CANARY_PRIV", "CANARY_GLOBAL_PRIV", "CANARY_ADMIN_PW", "CANARY_STATS_PW", "CANARY_MONITOR_PW"} {
+		if strings.Contains(string(blob), canary) {
+			t.Fatalf("canary %q leaked into JSON: %s", canary, blob)
+		}
+	}
+	if _, exists := got["is_empty_auth"]; !exists {
+		t.Fatalf("safe boolean metadata must survive: %#v", got)
+	}
+}
+
 func TestRedactValuePatterns(t *testing.T) {
 	r := NewRedactor()
 	tests := []struct {

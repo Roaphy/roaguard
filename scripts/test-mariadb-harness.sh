@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# Starts MariaDB 11.4 (hardened, zero-config-era explicit TLS) and MariaDB
+# 10.11 (weak) harness instances, scans both in default and Mode B, and
+# verifies expected PASS/FAIL/MANUAL outcomes per check.
+set -euo pipefail
+
+ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+HARNESS_DIR="$ROOT_DIR/deploy/mariadb-harness"
+COMPOSE_FILE="$HARNESS_DIR/compose.yaml"
+
+export ROAGUARD_SCAN_PASSWORD="${ROAGUARD_SCAN_PASSWORD:-roaguard-harness-test-only}"
+export ROAGUARD_HARNESS_ROOT_PASSWORD="${ROAGUARD_HARNESS_ROOT_PASSWORD:-roaguard-root-harness-only}"
+
+command -v docker >/dev/null 2>&1 || { echo "test-mariadb-harness: docker is required" >&2; exit 2; }
+docker compose version >/dev/null 2>&1 || { echo "test-mariadb-harness: docker compose v2 is required" >&2; exit 2; }
+command -v openssl >/dev/null 2>&1 || { echo "test-mariadb-harness: openssl is required" >&2; exit 2; }
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || PYTHON_BIN="python"
+command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "test-mariadb-harness: python is required" >&2; exit 2; }
+
+TMP_DIR="$(mktemp -d)"
+cleanup() {
+  docker compose -f "$COMPOSE_FILE" down -v >/dev/null 2>&1 || true
+  rm -rf "$TMP_DIR"
+}
+trap cleanup EXIT
+
+TLS_DIR="$TMP_DIR/tls"
+mkdir -p "$TLS_DIR"
+openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+  -subj "/CN=roaguard-harness-ca" \
+  -keyout "$TLS_DIR/ca.key" -out "$TLS_DIR/ca.pem" >/dev/null 2>&1
+openssl req -newkey rsa:2048 -nodes \
+  -subj "/CN=localhost" \
+  -keyout "$TLS_DIR/server.key" -out "$TLS_DIR/server.csr" >/dev/null 2>&1
+printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >"$TLS_DIR/server.ext"
+openssl x509 -req -in "$TLS_DIR/server.csr" \
+  -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
+  -days 3650 -extfile "$TLS_DIR/server.ext" -out "$TLS_DIR/server.crt" >/dev/null 2>&1
+rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl"
+# MariaDB file-key-management encrypted key file (documented MariaDB setup).
+openssl rand -base64 32 >"$TLS_DIR/keyfile.key"
+openssl enc -aes256 -md sha256 -salt -in "$TLS_DIR/keyfile.key" -out "$TLS_DIR/keyfile.enc" -pass pass:harness-master-key >/dev/null 2>&1
+rm -f "$TLS_DIR/keyfile.key"
+chmod 755 "$TLS_DIR"
+chmod 644 "$TLS_DIR"/*
+export ROAGUARD_MARIADB_TLS_HARDENED="$TLS_DIR"
+
+echo "test-mariadb-harness: building roaguard"
+CGO_ENABLED=0 go build -trimpath -o "$TMP_DIR/roaguard" ./cmd/roaguard
+
+write_targets() {
+  local path="$1" port="$2" mode="$3" user="$4" tls_extra="$5"
+  cat >"$path" <<EOF
+schema_version: 1
+targets:
+  - name: mariadb-target
+    engine: mariadb
+    flavor: mariadb
+    host: 127.0.0.1
+    port: ${port}
+    mode: ${mode}
+    auth:
+      username: ${user}
+      password_env: ROAGUARD_SCAN_PASSWORD
+${tls_extra}
+EOF
+}
+
+write_targets "$TMP_DIR/targets-hardened.yaml" 13307 default roaguard_scan "    tls:
+      ca_file: ${TLS_DIR}/ca.pem"
+write_targets "$TMP_DIR/targets-hardened-full.yaml" 13307 full roaguard_scan_full "    tls:
+      ca_file: ${TLS_DIR}/ca.pem"
+write_targets "$TMP_DIR/targets-weak.yaml" 13308 default roaguard_scan ""
+write_targets "$TMP_DIR/targets-weak-full.yaml" 13308 full roaguard_scan_full ""
+
+echo "test-mariadb-harness: starting MariaDB 11.4 hardened + 10.11 weak"
+docker compose -f "$COMPOSE_FILE" up -d --wait
+
+run_scan() {
+  local targets="$1" report="$2"
+  "$TMP_DIR/roaguard" scan \
+    --allowlist "$HARNESS_DIR/allowlist.yaml" \
+    --targets "$targets" \
+    --db "$TMP_DIR/scan.db" \
+    --report "$report" \
+    --format json >/dev/null
+}
+
+# Exit codes 1 (FAIL findings) and 3 (ERROR) are expected outcomes; verify
+# through the JSON reports instead of the process exit code.
+set +e
+run_scan "$TMP_DIR/targets-hardened.yaml" "$TMP_DIR/hardened-default.json"; echo "hardened default scan exit=$?"
+run_scan "$TMP_DIR/targets-hardened-full.yaml" "$TMP_DIR/hardened-full.json"; echo "hardened full scan exit=$?"
+run_scan "$TMP_DIR/targets-weak.yaml" "$TMP_DIR/weak-default.json"; echo "weak default scan exit=$?"
+run_scan "$TMP_DIR/targets-weak-full.yaml" "$TMP_DIR/weak-full.json"; echo "weak full scan exit=$?"
+set -e
+
+"$PYTHON_BIN" - "$TMP_DIR" <<'PY'
+import json, sys, pathlib
+tmp = pathlib.Path(sys.argv[1])
+
+def load(name):
+    data = json.loads((tmp / name).read_text())
+    return {f["check_id"]: f["status"] for f in data["findings"]}
+
+def expect(report, check, want, allowed=()):
+    got = report.get(check, "MISSING")
+    if got != want and got not in allowed:
+        print(f"FAIL: {check} = {got}, want {want} (allowed extra: {allowed})")
+        sys.exit(1)
+    print(f"ok: {check} = {got}")
+
+hardened_default = load("hardened-default.json")
+for check in ["RG-MD-TLS-001", "RG-MD-TLS-003", "RG-MD-TLS-004", "RG-MD-NET-001", "RG-MD-NET-002", "RG-MD-PRIV-001", "RG-MD-PRIV-002", "RG-MD-AUDIT-001", "RG-MD-ENC-001", "RG-MD-AUTH-002", "RG-MD-AUTH-003", "RG-MD-LIFE-001"]:
+    expect(hardened_default, check, "PASS")
+# Empty-auth needs Mode B (hash columns are never granted in default mode).
+expect(hardened_default, "RG-MD-AUTH-001", "MANUAL")
+
+hardened_full = load("hardened-full.json")
+expect(hardened_full, "RG-MD-AUTH-001", "PASS")
+
+weak_default = load("weak-default.json")
+for check in ["RG-MD-TLS-001", "RG-MD-NET-002", "RG-MD-PRIV-001", "RG-MD-PRIV-002", "RG-MD-AUDIT-001", "RG-MD-ENC-001", "RG-MD-AUTH-002", "RG-MD-AUTH-003"]:
+    expect(weak_default, check, "FAIL")
+
+weak_full = load("weak-full.json")
+expect(weak_full, "RG-MD-AUTH-001", "FAIL")
+print("test-mariadb-harness: all expectations met")
+PY

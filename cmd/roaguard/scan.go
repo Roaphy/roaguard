@@ -15,8 +15,10 @@ import (
 
 	"github.com/Roaphy/roaguard/internal/checks"
 	"github.com/Roaphy/roaguard/internal/collector"
+	mariadbcollector "github.com/Roaphy/roaguard/internal/collector/mariadb"
 	mysqlcollector "github.com/Roaphy/roaguard/internal/collector/mysql"
 	postgresqlcollector "github.com/Roaphy/roaguard/internal/collector/postgresql"
+	proxysqlcollector "github.com/Roaphy/roaguard/internal/collector/proxysql"
 	"github.com/Roaphy/roaguard/internal/core"
 	"github.com/Roaphy/roaguard/internal/engine"
 	"github.com/Roaphy/roaguard/internal/evidence"
@@ -64,6 +66,8 @@ func defaultScanDeps() scanDeps {
 			return map[string]collector.Collector{
 				"mysql":      mysqlcollector.New(allowlist, resolver),
 				"postgresql": postgresqlcollector.New(allowlist, resolver),
+				"mariadb":    mariadbcollector.New(allowlist, resolver),
+				"proxysql":   proxysqlcollector.New(allowlist, resolver),
 			}
 		},
 	}
@@ -139,6 +143,16 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 		if _, ok := collectors[t.Engine]; !ok {
 			_, _ = fmt.Fprintf(stderr, "roaguard scan: no collector available for engine %q (target %q)\n", t.Engine, t.Name)
 			return exitUsage
+		}
+	}
+	// M6a guardrail: never combine untrusted custom-check YAML with
+	// read-write ProxySQL admin credentials (full mode).
+	if opts.AllowCustomChecks {
+		for _, t := range targets {
+			if t.Engine == "proxysql" && t.Mode == core.ModeFull {
+				_, _ = fmt.Fprintf(stderr, "roaguard scan: refusing --allow-custom-checks with ProxySQL full-mode (admin credential) target %q\n", t.Name)
+				return exitUsage
+			}
 		}
 	}
 

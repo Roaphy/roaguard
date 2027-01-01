@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0
+# ProxySQL 3.0 hardened harness profile: non-default dedicated credentials,
+# loopback admin listener, custom monitor password, no plaintext frontend
+# passwords (no mysql_users rows at all).
+admin_variables =
+{
+  admin_credentials = "admin:harness-root-admin-only;roaguard_admin:harness-admin-strong"
+  stats_credentials = "roaguard_stats:harness-stats-strong"
+  mysql_ifaces = "127.0.0.1:6032"
+}
+
+mysql_variables =
+{
+  monitor_username = "monitor"
+  monitor_password = "MonitorHardened1"
+  interfaces = "127.0.0.1:6033"
+}
+
+mysql_servers =
+(
+  { address = "127.0.0.1" , port = 3306 , hostgroup = 0 }
+)
