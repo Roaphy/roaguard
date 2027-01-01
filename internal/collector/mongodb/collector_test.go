@@ -76,6 +76,16 @@ func TestDocListHandlesBsonD(t *testing.T) {
 	if got := docList(res["users"]); len(got) != 1 || got[0]["user"] != "roaguard_scan" {
 		t.Fatalf("docList bson.D: %v", got)
 	}
+	// Driver v2 decodes BSON arrays as named type bson.A, not []any.
+	resA := bson.M{"users": bson.A{
+		bson.D{{Key: "user", Value: "roaguard_scan"}, {Key: "db", Value: "admin"}},
+	}}
+	if got := docList(resA["users"]); len(got) != 1 || got[0]["user"] != "roaguard_scan" {
+		t.Fatalf("docList bson.A: %v", got)
+	}
+	if got := stringList(bson.A{"SCRAM-SHA-256"}); len(got) != 1 || got[0] != "SCRAM-SHA-256" {
+		t.Fatalf("stringList bson.A: %v", got)
+	}
 }
 
 func TestProjectCmdLineOptsWhitelist(t *testing.T) {

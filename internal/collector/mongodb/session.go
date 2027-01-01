@@ -555,6 +555,12 @@ func scalarString(v any) string {
 			parts = append(parts, scalarString(item))
 		}
 		return strings.Join(parts, ",")
+	case bson.A:
+		parts := make([]string, 0, len(tv))
+		for _, item := range tv {
+			parts = append(parts, scalarString(item))
+		}
+		return strings.Join(parts, ",")
 	case []string:
 		return strings.Join(tv, ",")
 	default:
@@ -566,6 +572,14 @@ func stringList(v any) []string {
 	switch tv := v.(type) {
 	case []string:
 		return tv
+	case bson.A:
+		out := make([]string, 0, len(tv))
+		for _, item := range tv {
+			if s, ok := item.(string); ok {
+				out = append(out, s)
+			}
+		}
+		return out
 	case []any:
 		out := make([]string, 0, len(tv))
 		for _, item := range tv {
@@ -601,6 +615,14 @@ func docList(v any) []bson.M {
 	case []bson.M:
 		return tv
 	case []bson.D:
+		out := make([]bson.M, 0, len(tv))
+		for _, item := range tv {
+			if m, ok := toBsonM(item); ok {
+				out = append(out, m)
+			}
+		}
+		return out
+	case bson.A:
 		out := make([]bson.M, 0, len(tv))
 		for _, item := range tv {
 			if m, ok := toBsonM(item); ok {
@@ -654,6 +676,8 @@ func roleNames(v any) []string {
 
 func anyList(v any) []any {
 	switch tv := v.(type) {
+	case bson.A:
+		return []any(tv)
 	case []any:
 		return tv
 	case []string:
