@@ -60,7 +60,7 @@ func NewVault(key []byte) (*Vault, error) {
 	}
 	// Key identifier derived with HKDF (public fingerprint stored beside
 	// ciphertext to select the decrypting key; rotation is deferred).
-	fingerprint, hkdfErr := hkdf.Key(sha256.New, key, []byte("roaguard-credential-key-id-v1"), nil, 8)
+	fingerprint, hkdfErr := hkdf.Key(sha256.New, key, nil, "roaguard-credential-key-id-v1", 8)
 	if hkdfErr != nil {
 		return nil, fmt.Errorf("derive key id: %w", hkdfErr)
 	}
