@@ -84,3 +84,35 @@ func TestRunInitScaffoldsValidSplitFiles(t *testing.T) {
 		t.Fatalf("forced init targets do not parse: %v", err)
 	}
 }
+
+func TestRunInitRefusesPartialExistingFilesWithoutForce(t *testing.T) {
+	for _, existing := range []string{"allowlist.yaml", "targets.yaml"} {
+		t.Run(existing, func(t *testing.T) {
+			dir := t.TempDir()
+			existingPath := filepath.Join(dir, existing)
+			const sentinel = "keep: me\n"
+			if writeErr := os.WriteFile(existingPath, []byte(sentinel), 0o600); writeErr != nil {
+				t.Fatal(writeErr)
+			}
+			var stdout, stderr bytes.Buffer
+			code := run([]string{"init", "--dir", dir}, &stdout, &stderr)
+			if code != exitUsage || !strings.Contains(stderr.String(), "refusing to overwrite") {
+				t.Fatalf("code=%d stderr=%q, want refusal", code, stderr.String())
+			}
+			got, readErr := os.ReadFile(existingPath)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			if string(got) != sentinel {
+				t.Fatalf("existing %s was modified: %q", existing, got)
+			}
+			other := "targets.yaml"
+			if existing == "targets.yaml" {
+				other = "allowlist.yaml"
+			}
+			if _, statErr := os.Stat(filepath.Join(dir, other)); !os.IsNotExist(statErr) {
+				t.Fatalf("partial init created %s: statErr=%v", other, statErr)
+			}
+		})
+	}
+}

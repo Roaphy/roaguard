@@ -72,6 +72,30 @@ func fixtureResult() core.ScanResult {
 				Reason:      "no rows",
 				Remediation: "Remove anonymous accounts.",
 			},
+			{
+				CheckID:     "RG-MY-AUTH-006",
+				Target:      "a-my",
+				Title:       "MySQL 8.0-only authentication plugin",
+				Severity:    core.SeverityMedium,
+				Domain:      "authentication",
+				Kind:        core.KindConfig,
+				Status:      core.StatusSkipped,
+				Reason:      "version 8.4.13 is outside >=8.0.0 <8.4.0",
+				Remediation: "Use caching_sha2_password on MySQL 8.0.",
+				References:  []string{"https://dev.mysql.com/doc/refman/8.0/en/caching-sha2-pluggable-authentication.html"},
+			},
+			{
+				CheckID:     "RG-MY-ENC-002",
+				Target:      "a-my",
+				Title:       "Keyring component active",
+				Severity:    core.SeverityHigh,
+				Domain:      "encryption",
+				Kind:        core.KindConfig,
+				Status:      core.StatusError,
+				Reason:      "keyring status query failed",
+				ErrorClass:  core.ErrPermissionDenied,
+				Remediation: "Install and configure a keyring component.",
+			},
 		},
 	}
 }
@@ -84,7 +108,7 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 	}
 	res2 := res
 	res2.Targets = []core.TargetInfo{res.Targets[1], res.Targets[0]}
-	res2.Findings = []core.Finding{res.Findings[2], res.Findings[1], res.Findings[0]}
+	res2.Findings = []core.Finding{res.Findings[4], res.Findings[3], res.Findings[2], res.Findings[1], res.Findings[0]}
 	b2, err := Marshal(res2)
 	if err != nil {
 		t.Fatal(err)
@@ -112,8 +136,11 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 					Name    string `json:"name"`
 					Version string `json:"version"`
 					Rules   []struct {
-						ID      string `json:"id"`
-						HelpURI string `json:"helpUri"`
+						ID                   string `json:"id"`
+						HelpURI              string `json:"helpUri"`
+						DefaultConfiguration struct {
+							Level string `json:"level"`
+						} `json:"defaultConfiguration"`
 					} `json:"rules"`
 				} `json:"driver"`
 			} `json:"tool"`
@@ -145,12 +172,13 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 		t.Fatalf("unexpected SARIF envelope: schema=%q runs=%d", doc.Schema, len(doc.Runs))
 	}
 	run := doc.Runs[0]
-	if run.Tool.Driver.Name != "RoaGuard" || len(run.Tool.Driver.Rules) != 3 {
+	if run.Tool.Driver.Name != "RoaGuard" || len(run.Tool.Driver.Rules) != 5 {
 		t.Fatalf("unexpected driver: %+v", run.Tool.Driver)
 	}
+	validLevels := map[string]bool{"none": true, "note": true, "warning": true, "error": true}
 	hasHelpURI := false
 	for _, rule := range run.Tool.Driver.Rules {
-		if rule.ID == "" {
+		if rule.ID == "" || !validLevels[rule.DefaultConfiguration.Level] {
 			t.Fatalf("unexpected rule descriptor: %+v", rule)
 		}
 		if rule.HelpURI != "" {
@@ -163,8 +191,8 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 	if !hasHelpURI {
 		t.Fatal("expected at least one rule helpUri from https reference")
 	}
-	if len(run.Results) != 3 {
-		t.Fatalf("SARIF results = %d, want 3", len(run.Results))
+	if len(run.Results) != 5 {
+		t.Fatalf("SARIF results = %d, want 5", len(run.Results))
 	}
 	if !run.Invocations[0].ExecutionSuccessful {
 		t.Fatal("invocation should report executionSuccessful=true")
@@ -200,6 +228,32 @@ func TestSARIFMarshalDeterministicRedactedAndSchemaAligned(t *testing.T) {
 	pass := run.Results[byRule["RG-MY-AUTH-002"]]
 	if pass.Kind != "pass" || pass.Level != "none" {
 		t.Fatalf("pass result = kind %q level %q, want pass/none", pass.Kind, pass.Level)
+	}
+	skipped := run.Results[byRule["RG-MY-AUTH-006"]]
+	if skipped.Kind != "notApplicable" || skipped.Level != "none" || skipped.Properties.Status != "SKIPPED" {
+		t.Fatalf("skipped result = kind %q level %q status %q, want notApplicable/none/SKIPPED", skipped.Kind, skipped.Level, skipped.Properties.Status)
+	}
+	errored := run.Results[byRule["RG-MY-ENC-002"]]
+	if errored.Kind != "open" || errored.Level != "error" || errored.Properties.Status != "ERROR" {
+		t.Fatalf("error result = kind %q level %q status %q, want open/error/ERROR", errored.Kind, errored.Level, errored.Properties.Status)
+	}
+	validKinds := map[string]bool{
+		"notApplicable": true, "pass": true, "fail": true,
+		"review": true, "open": true, "informational": true,
+	}
+	wantKind := map[string]string{
+		"PASS": "pass", "FAIL": "fail", "MANUAL": "review", "SKIPPED": "notApplicable", "ERROR": "open",
+	}
+	for _, r := range run.Results {
+		if !validKinds[r.Kind] || !validLevels[r.Level] {
+			t.Fatalf("invalid SARIF kind/level: kind=%q level=%q status=%q", r.Kind, r.Level, r.Properties.Status)
+		}
+		if want := wantKind[r.Properties.Status]; r.Kind != want {
+			t.Fatalf("status %q mapped to kind %q, want %q", r.Properties.Status, r.Kind, want)
+		}
+		if r.Kind == "fail" && r.Properties.Status != "FAIL" {
+			t.Fatalf("status %q was falsely reported as kind fail", r.Properties.Status)
+		}
 	}
 }
 

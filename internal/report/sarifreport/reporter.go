@@ -241,10 +241,16 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 	}, nil
 }
 
+// kindFor maps RoaGuard statuses to SARIF 2.1.0 result.kind values. Only a
+// real FAIL finding uses "fail"; MANUAL uses "review", SKIPPED uses
+// "notApplicable", and ERROR uses "open" (an unresolved evaluation error,
+// paired with level "error").
 func kindFor(status core.Status) string {
 	switch status {
-	case core.StatusFail, core.StatusError:
+	case core.StatusFail:
 		return "fail"
+	case core.StatusError:
+		return "open"
 	case core.StatusManual:
 		return "review"
 	case core.StatusPass:
