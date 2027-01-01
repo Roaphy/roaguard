@@ -28,6 +28,7 @@ import (
 	"github.com/Roaphy/roaguard/internal/store/sqlite"
 	"github.com/Roaphy/roaguard/internal/version"
 	"github.com/Roaphy/roaguard/internal/webapi"
+	"github.com/Roaphy/roaguard/internal/webui"
 )
 
 type serveOptions struct {
@@ -185,6 +186,7 @@ func runServeWith(args []string, stdout, stderr io.Writer, notify func(ctx conte
 		"postgresql": postgresqlcollector.New(allowlist, resolver),
 	}
 	srv, err := webapi.New(webapi.Config{
+		WebUI: webui.Handler(),
 		Store: st, Allowlist: allowlist, Vault: vault,
 		Collectors:    collectors,
 		Registry:      registry,

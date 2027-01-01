@@ -17,6 +17,8 @@ This product includes software developed by the Roaphy organization
 (https://github.com/Roaphy). See AUTHORS for the contributor list.
 
 Third-party components and their licenses are listed in THIRD_PARTY_NOTICES.
+Bundled web-console (M5b, `-tags webui`) runtime dependencies are listed in
+THIRD_PARTY_NOTICES_WEBUI.
 
 Database engine names and product names referenced in checks and documentation
 are trademarks of their respective owners. Check descriptions, rationale, and
