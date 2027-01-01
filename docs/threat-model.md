@@ -1,4 +1,4 @@
-# Threat model for `roaguard`
+# Threat model for RoaGuard
 
 ## Assets
 

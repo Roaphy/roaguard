@@ -1,10 +1,10 @@
-# roaguard
+# RoaGuard
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
 [![tests](https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/tests.yml?style=flat-square&label=tests&logo=github)](https://github.com/Roaphy/roaguard/actions/workflows/tests.yml)
 [![gate](https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/gate.yml?style=flat-square&label=gate&logo=github)](https://github.com/Roaphy/roaguard/actions/workflows/gate.yml)
 
-**`roaguard`** is a defensive, read-only security configuration auditor for
+**RoaGuard** (`roaguard`) is a defensive, read-only security configuration auditor for
 open-source databases, designed as a single static Go binary with a CLI and an
 embedded React + Vite web GUI.
 
@@ -83,5 +83,5 @@ usage/config/storage error, `3` `ERROR` findings without `FAIL`.
 
 ## License
 
-`roaguard` is licensed under the [Apache License, Version 2.0](LICENSE).
+RoaGuard is licensed under the [Apache License, Version 2.0](LICENSE).
 See [NOTICE](NOTICE) and [AUTHORS](AUTHORS).
