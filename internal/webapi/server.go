@@ -8,7 +8,6 @@ package webapi
 import (
 	"context"
 	"crypto/rand"
-	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
@@ -456,10 +455,4 @@ func (l *rateLimiter) succeed(key string) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	delete(l.failures, key)
-}
-
-// sessionHashOf is a tiny helper kept for symmetry with token hashing.
-func sessionHashOf(raw string) string {
-	sum := sha256.Sum256([]byte(raw))
-	return fmt.Sprintf("%x", sum[:])
 }

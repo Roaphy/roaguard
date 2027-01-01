@@ -84,7 +84,17 @@ func newTestEnv(t *testing.T, tlsMode bool, vaultKey []byte) *testEnv {
 	return &testEnv{srv: srv, ts: ts, store: mem, client: ts.Client()}
 }
 
-func doJSON(t *testing.T, client *http.Client, method, url string, body any, headers map[string]string) (*http.Response, []byte) {
+// testResponse is a fully-consumed HTTP response (body already read and
+// closed by the helper), satisfying bodyclose lint at call sites.
+type testResponse struct {
+	StatusCode int
+	Header     http.Header
+	cookies    []*http.Cookie
+}
+
+func (r *testResponse) Cookies() []*http.Cookie { return r.cookies }
+
+func doJSON(t *testing.T, client *http.Client, method, url string, body any, headers map[string]string) (*testResponse, []byte) {
 	t.Helper()
 	var reader io.Reader
 	if body != nil {
@@ -112,7 +122,7 @@ func doJSON(t *testing.T, client *http.Client, method, url string, body any, hea
 	}
 	defer func() { _ = resp.Body.Close() }()
 	data, _ := io.ReadAll(resp.Body)
-	return resp, data
+	return &testResponse{StatusCode: resp.StatusCode, Header: resp.Header.Clone(), cookies: resp.Cookies()}, data
 }
 
 func (e *testEnv) setupAndLogin(t *testing.T) (cookie string, csrf string) {
@@ -322,12 +332,12 @@ func TestCredentialVaultAADAndNoLeak(t *testing.T) {
 		t.Fatalf("nonce len %d want 12", len(nonce1))
 	}
 	rec := store.CredentialRecord{TargetName: "db1", KeyID: v.KeyID(), Nonce: nonce1, Ciphertext: ct1}
-	if _, err := v.Decrypt(rec, "otheruser"); err == nil {
+	if _, derr := v.Decrypt(rec, "otheruser"); derr == nil {
 		t.Fatal("AAD mismatch (username) decrypted")
 	}
 	swapped := rec
 	swapped.TargetName = "db2"
-	if _, err := v.Decrypt(swapped, "scanner"); err == nil {
+	if _, derr := v.Decrypt(swapped, "scanner"); derr == nil {
 		t.Fatal("AAD mismatch (target) decrypted")
 	}
 	plain, err := v.Decrypt(rec, "scanner")

@@ -103,8 +103,8 @@ func apiReportBytes(t *testing.T, dbPath, format string) []byte {
 		t.Fatal(err)
 	}
 	allowlist := &netguard.Allowlist{SchemaVersion: 1, AllowedCIDRs: []string{"127.0.0.0/8"}, AllowedPorts: []int{3306}, AllowLoopback: true}
-	if err := allowlist.Compile(); err != nil {
-		t.Fatal(err)
+	if cerr := allowlist.Compile(); cerr != nil {
+		t.Fatal(cerr)
 	}
 	srv, err := webapi.New(webapi.Config{
 		Store: st, Allowlist: allowlist,
@@ -120,20 +120,24 @@ func apiReportBytes(t *testing.T, dbPath, format string) []byte {
 	defer ts.Close()
 
 	token, ok := srv.SetupToken()
-	post := func(path string, body any, headers map[string]string) (*http.Response, []byte) {
+	type apiResponse struct {
+		StatusCode int
+		cookies    []*http.Cookie
+	}
+	post := func(path string, body any, headers map[string]string) (*apiResponse, []byte) {
 		data, _ := json.Marshal(body)
 		req, _ := http.NewRequest("POST", ts.URL+path, strings.NewReader(string(data)))
 		req.Header.Set("Content-Type", "application/json")
 		for k, v := range headers {
 			req.Header.Set(k, v)
 		}
-		resp, err := ts.Client().Do(req)
-		if err != nil {
-			t.Fatal(err)
+		resp, rerr := ts.Client().Do(req)
+		if rerr != nil {
+			t.Fatal(rerr)
 		}
 		defer func() { _ = resp.Body.Close() }()
 		b, _ := io.ReadAll(resp.Body)
-		return resp, b
+		return &apiResponse{StatusCode: resp.StatusCode, cookies: resp.Cookies()}, b
 	}
 	if ok {
 		resp, _ := post("/api/v1/auth/setup", map[string]any{"setup_token": token, "password": "correct-horse-12"}, nil)
@@ -146,7 +150,7 @@ func apiReportBytes(t *testing.T, dbPath, format string) []byte {
 		t.Fatalf("login %d", resp.StatusCode)
 	}
 	var cookie string
-	for _, c := range resp.Cookies() {
+	for _, c := range resp.cookies {
 		cookie = c.Name + "=" + c.Value
 	}
 	req, _ := http.NewRequest("GET", ts.URL+"/api/v1/scans/scan-cli-1/report?format="+format, nil)

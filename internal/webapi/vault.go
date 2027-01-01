@@ -57,6 +57,7 @@ func NewVault(key []byte) (*Vault, error) {
 	if err != nil {
 		return nil, fmt.Errorf("create GCM: %w", err)
 	}
+	// codeql[go/weak-sensitive-data-hashing] Fingerprint of a random 32-byte key, used only as a public key identifier stored beside ciphertext — not password hashing.
 	sum := sha256.Sum256(key)
 	return &Vault{
 		key:   append([]byte(nil), key...),
@@ -143,7 +144,7 @@ func ResolveSecretKey(fileFlag, vaultRefFlag string, lookup func(string) (string
 		resolver := secrets.Resolver{Vault: secrets.VaultProvider{}}
 		val, err := resolver.Vault.Resolve(context.Background(), ref)
 		if err != nil {
-			return nil, true, fmt.Errorf("%w (vault backend unavailable in this build): %v", ErrKeyUnavailable, err)
+			return nil, true, fmt.Errorf("%w (vault backend unavailable in this build): %w", ErrKeyUnavailable, err)
 		}
 		key := []byte(val.Reveal())
 		if len(key) != keyLen {
@@ -179,7 +180,7 @@ func decodeEnvKey(envVal string) ([]byte, error) {
 func readKeyFile(path string) ([]byte, error) {
 	info, err := os.Lstat(path)
 	if err != nil {
-		return nil, fmt.Errorf("%w: stat secret key file: %v", ErrKeyUnavailable, err)
+		return nil, fmt.Errorf("%w: stat secret key file: %w", ErrKeyUnavailable, err)
 	}
 	if info.Mode()&os.ModeSymlink != 0 {
 		return nil, fmt.Errorf("%w: secret key file must not be a symlink", ErrKeyUnavailable)
@@ -192,7 +193,7 @@ func readKeyFile(path string) ([]byte, error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("%w: read secret key file: %v", ErrKeyUnavailable, err)
+		return nil, fmt.Errorf("%w: read secret key file: %w", ErrKeyUnavailable, err)
 	}
 	key := []byte(strings.TrimRight(string(data), "\r\n"))
 	if len(key) != keyLen {
