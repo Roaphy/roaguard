@@ -143,7 +143,7 @@ func (s *session) SelfCheck(ctx context.Context) error {
 		authDB = "admin"
 	}
 	doc := bson.M{
-		"usersInfo":       bson.M{"user": username, "db": authDB},
+		"usersInfo":       bson.M{"forAllDBs": true},
 		"showCredentials": false,
 		"showCustomData":  false,
 	}
@@ -151,11 +151,17 @@ func (s *session) SelfCheck(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("self-check usersInfo for %q: %w", username, s.scrub(err))
 	}
-	users := docList(res["users"])
-	if len(users) == 0 {
+	var selfDoc bson.M
+	for _, u := range docList(res["users"]) {
+		if stringVal(u["user"]) == username && stringVal(u["db"]) == authDB {
+			selfDoc = u
+			break
+		}
+	}
+	if selfDoc == nil {
 		return fmt.Errorf("self-check: scanner user %q not found via usersInfo", username)
 	}
-	for _, role := range roleNames(users[0]["roles"]) {
+	for _, role := range roleNames(selfDoc["roles"]) {
 		name := strings.TrimSuffix(role, "")
 		if idx := strings.Index(name, "@"); idx >= 0 {
 			name = name[:idx]
