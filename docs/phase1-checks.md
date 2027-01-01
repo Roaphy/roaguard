@@ -84,7 +84,7 @@ documentation URLs instead.
 | RG-MY-LIFE-002 | Latest known minor of release line (advisory) | advisory | low | `LIFE-MYSQL-8.4` |
 | RG-MY-LIFE-003 | Upstream CVE advisories (`MANUAL`, "unverified against OS/distro backports") | advisory | info | n/a |
 | RG-MY-REPL-001 | Replica channels enforce TLS (`SSL_ALLOWED`) | `default`/`full` | high | `MY-8.4-T-REPL_SSL_ALLOWED` |
-| RG-MY-REPL-002 | Replication accounts not `@'%'` and require TLS | `default`/`full` | medium | `MY-8.4-T-USER_COLUMNS` |
+| RG-MY-REPL-002 | Replication accounts not `@'%'` and require TLS (excludes exact PXC internal accounts) | `default`/`full` | medium | `MY-8.4-T-USER_COLUMNS` |
 | RG-MY-REPL-003 | Replicas enable `super_read_only` | `default`/`full` | medium | `MY-8.0-V-SUPER_READ_ONLY`, `MY-8.4-V-SUPER_READ_ONLY` |
 | RG-MY-PXC-001 | `pxc_encrypt_cluster_traffic` is ON (default `ON`, static) | `default`/`full` | high | `PXC-8.4-V-ENCRYPT_TRAFFIC`, `PXC-8.4-V-ENCRYPT_TRAFFIC_STATIC` |
 | RG-MY-PXC-002 | `pxc_strict_mode` is `ENFORCING` | `default`/`full` | medium | `PXC-8.4-V-STRICT_MODE_VALUES`, `PXC-8.4-V-STRICT_MODE_DEFAULT` |
@@ -136,3 +136,25 @@ documentation URLs instead.
 | RG-PG-BKP-001 | `archive_mode` is `on` or `always` | `default`/`full` | low | `PG-15-V-ARCHIVE_MODE` |
 | RG-PG-BKP-002 | Backups encrypted, off-host, and restore-tested | manual | medium | n/a |
 | RG-PG-HOST-001..003 | Data dir, `pg_hba.conf`, and `ssl_key_file` permissions | host (`MANUAL` by default) | medium | `PG-15-V-FILE_LOCATIONS`, `PG-15-V-SSL_KEY_FILE` |
+
+## PostgreSQL harness coverage exceptions
+
+The PostgreSQL Docker Compose harness runs hardened and weak targets for
+PostgreSQL 15.20, 17.12, and 18.7 in default zero-DDL mode and Mode B. Every
+automated config check must show a live `PASS` on hardened targets and a live
+`FAIL` on weak targets, with these explicit exceptions:
+
+- **`RG-PG-TLS-001`, `RG-PG-TLS-004`:** the collector requires TLS before any
+  check runs, so a target with `ssl=off` fails at connect time and cannot
+  produce a finding. The Go catalog tests cover their `FAIL` evaluation.
+- **`RG-PG-LIFE-001`:** the harness runs while PostgreSQL 15, 17, and 18 are
+  supported. Lifecycle unit tests cover the `FAIL` path with a refreshed
+  non-stale catalog dated after PG 15 reaches EOL on 2027-11-11.
+- **`RG-PG-LIFE-002`, `RG-PG-LIFE-003`:** advisory checks never emit `FAIL` by
+  design; they emit `PASS` or `MANUAL` with the advisory label.
+- **Mode A hash checks (`RG-PG-AUTH-002`, `RG-PG-AUTH-003`):** default targets
+  must emit `MANUAL` with the Mode B reason; full targets live-test `PASS` and
+  `FAIL` through the `SECURITY DEFINER` helper.
+
+`RG-PG-AUD-001` is live-tested with the third-party `pgaudit` package installed
+in the hardened harness targets and absent from weak targets.

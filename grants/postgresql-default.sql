@@ -28,7 +28,10 @@ ALTER ROLE roaguard_scan SET statement_timeout = '5s';
 ALTER ROLE roaguard_scan SET lock_timeout = '1s';
 ALTER ROLE roaguard_scan SET idle_in_transaction_session_timeout = '10s';
 
--- Read all GUCs including superuser-only settings.
+-- Read all GUCs including superuser-only settings. The metadata catalogs and
+-- views used by the check catalog (pg_roles, pg_database, pg_proc,
+-- pg_language, pg_auth_members, pg_stat_ssl) are readable by PUBLIC by default
+-- and need no extra grant.
 GRANT pg_read_all_settings TO roaguard_scan;
 
 -- pg_hba_file_rules and its underlying function are both restricted to
