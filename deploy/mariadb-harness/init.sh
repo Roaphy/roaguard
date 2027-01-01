@@ -17,7 +17,9 @@ root_sql() {
   mariadb --protocol=socket -uroot -p"${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD is required}" "$@"
 }
 
-mkdir -p /var/lib/mysql-files
+# Hardened profile gets this directory from a tmpfs mount (init scripts run
+# as the mysql user and cannot create it under /var/lib).
+mkdir -p /var/lib/mysql-files 2>/dev/null || true
 
 # Default-mode scanner account (zero-DDL grants from the shipped script).
 if [ "$HARNESS_PROFILE" = "mariadb-weak" ]; then
