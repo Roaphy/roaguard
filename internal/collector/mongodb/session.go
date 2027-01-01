@@ -313,9 +313,17 @@ func (s *session) projectCmdLineOpts(res bson.M, selectVar string) []map[string]
 	if v, present := security["javascriptEnabled"]; present {
 		javascriptEnabled = boolStr(boolVal(v))
 	}
+	// enableLocalhostAuthBypass may also arrive via --setParameter, which
+	// surfaces under parsedOptions.setParameter rather than security.*.
+	localhostBypass := boolVal(security["enableLocalhostAuthBypass"])
+	if !localhostBypass {
+		if sp := subDoc(parsed, "setParameter"); boolVal(sp["enableLocalhostAuthBypass"]) {
+			localhostBypass = true
+		}
+	}
 	vars := map[string]string{
 		"authorization":             authorization,
-		"enableLocalhostAuthBypass": boolStr(boolVal(security["enableLocalhostAuthBypass"])),
+		"enableLocalhostAuthBypass": boolStr(localhostBypass),
 		"transitionToAuth":          boolStr(boolVal(security["transitionToAuth"])),
 		"keyfile_configured":        boolStr(hasKeyFile),
 		"bind_ip":                   bindIP,

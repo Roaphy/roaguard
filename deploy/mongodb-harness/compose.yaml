@@ -30,9 +30,10 @@ services:
 
   mongodb-weak:
     image: mongo:7.0@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
-    # enableLocalhostAuthBypass is CLI-only on MongoDB 7.0 (rejected in
-    # config files with BadValue), so it is passed here, not in weak.conf.
-    command: ["mongod", "--config", "/etc/mongod.conf", "--enableLocalhostAuthBypass"]
+    # enableLocalhostAuthBypass is a server parameter on MongoDB 7.0: it is
+    # rejected in config files (BadValue) and as a --enableLocalhostAuthBypass
+    # CLI flag (unrecognised), so pass it via --setParameter here.
+    command: ["mongod", "--config", "/etc/mongod.conf", "--setParameter", "enableLocalhostAuthBypass=true"]
     ports:
       - "127.0.0.1:27018:27017"
     environment:
