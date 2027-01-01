@@ -329,7 +329,19 @@ func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error
 	if len(res.Rows) == 0 {
 		return collector.Fingerprint{}, errors.New("fingerprint query returned no rows")
 	}
+	// The admin version() intercept rewrites the whole statement to
+	// SELECT '<ver>' AS 'version()', discarding any SELECT alias, so the
+	// result column is literally named "version()".
 	version := valueString(res.Rows[0], "version")
+	if version == "" {
+		version = valueString(res.Rows[0], "version()")
+	}
+	if version == "" {
+		for _, v := range res.Rows[0] {
+			version = strings.TrimSpace(fmt.Sprint(v))
+			break
+		}
+	}
 	// version() may include codename/enterprise suffixes; keep the leading
 	// numeric token for range/lifecycle evaluation.
 	if fields := strings.Fields(version); len(fields) > 0 {
