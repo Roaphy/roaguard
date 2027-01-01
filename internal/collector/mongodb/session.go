@@ -579,14 +579,39 @@ func stringList(v any) []string {
 	}
 }
 
+// toBsonM accepts both bson.M (map) and bson.D (ordered slice) document
+// representations, which differ depending on how the driver decoded them.
+func toBsonM(v any) (bson.M, bool) {
+	switch tv := v.(type) {
+	case bson.M:
+		return tv, true
+	case bson.D:
+		m := make(bson.M, len(tv))
+		for _, e := range tv {
+			m[e.Key] = e.Value
+		}
+		return m, true
+	default:
+		return nil, false
+	}
+}
+
 func docList(v any) []bson.M {
 	switch tv := v.(type) {
 	case []bson.M:
 		return tv
+	case []bson.D:
+		out := make([]bson.M, 0, len(tv))
+		for _, item := range tv {
+			if m, ok := toBsonM(item); ok {
+				out = append(out, m)
+			}
+		}
+		return out
 	case []any:
 		out := make([]bson.M, 0, len(tv))
 		for _, item := range tv {
-			if m, ok := item.(bson.M); ok {
+			if m, ok := toBsonM(item); ok {
 				out = append(out, m)
 			}
 		}
@@ -600,7 +625,7 @@ func subDoc(m bson.M, key string) bson.M {
 	if m == nil {
 		return bson.M{}
 	}
-	if sub, ok := m[key].(bson.M); ok {
+	if sub, ok := toBsonM(m[key]); ok {
 		return sub
 	}
 	return bson.M{}
@@ -610,10 +635,11 @@ func subDoc(m bson.M, key string) bson.M {
 func roleNames(v any) []string {
 	out := []string{}
 	for _, item := range anyList(v) {
-		switch tv := item.(type) {
-		case string:
-			out = append(out, tv)
-		case bson.M:
+		if s, ok := item.(string); ok {
+			out = append(out, s)
+			continue
+		}
+		if tv, ok := toBsonM(item); ok {
 			name := stringVal(tv["role"])
 			db := stringVal(tv["db"])
 			if name != "" && db != "" {

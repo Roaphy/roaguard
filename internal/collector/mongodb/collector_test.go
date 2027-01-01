@@ -62,6 +62,22 @@ func TestProjectUsersStripsCredentials(t *testing.T) {
 	}
 }
 
+func TestDocListHandlesBsonD(t *testing.T) {
+	// mongo-driver v2 may decode nested documents as bson.D (ordered)
+	// rather than bson.M depending on the target type.
+	res := bson.M{"users": []any{
+		bson.D{{Key: "user", Value: "roaguard_scan"}, {Key: "db", Value: "admin"},
+			{Key: "roles", Value: []any{bson.D{{Key: "role", Value: "roaguardMonitor"}, {Key: "db", Value: "admin"}}}}},
+	}}
+	rows := projectUsers(res)
+	if len(rows) != 1 || rows[0]["roles"] != "roaguardMonitor@admin" {
+		t.Fatalf("bson.D projection wrong: %v", rows)
+	}
+	if got := docList(res["users"]); len(got) != 1 || got[0]["user"] != "roaguard_scan" {
+		t.Fatalf("docList bson.D: %v", got)
+	}
+}
+
 func TestProjectCmdLineOptsWhitelist(t *testing.T) {
 	s := &session{version: "8.0.14"}
 	res := bson.M{"parsedOptions": bson.M{
