@@ -22,7 +22,7 @@ services:
       - ${ROAGUARD_MONGO_INIT_JS:?set ROAGUARD_MONGO_INIT_JS}:/docker-entrypoint-initdb.d/10-roaguard.js:ro
       - ${ROAGUARD_MONGO_TLS_HARDENED:?set ROAGUARD_MONGO_TLS_HARDENED}:/harness-tls:ro
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --tls --tlsCAFile /harness-tls/ca.pem --eval 'db.runCommand({ping:1}).ok' 127.0.0.1:27017/admin | grep -q 1"]
+      test: ["CMD-SHELL", "mongosh --quiet --tls --tlsCAFile /harness-tls/ca.pem --tlsCertificateKeyFile /harness-tls/client.pem --eval 'db.runCommand({ping:1}).ok' 127.0.0.1:27017/admin | grep -q 1"]
       interval: 3s
       timeout: 5s
       retries: 60

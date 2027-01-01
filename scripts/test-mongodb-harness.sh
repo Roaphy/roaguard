@@ -38,7 +38,16 @@ openssl x509 -req -in "$TLS_DIR/server.csr" \
   -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
   -days 3650 -extfile "$TLS_DIR/server.ext" -extensions v3 -out "$TLS_DIR/server.crt" >/dev/null 2>&1
 cat "$TLS_DIR/server.crt" "$TLS_DIR/server.key" >"$TLS_DIR/server.pem"
-rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl" "$TLS_DIR/server.key"
+# Client certificate for mTLS: MongoDB with net.tls.CAFile rejects TLS
+# connections that present no client certificate.
+openssl req -newkey rsa:2048 -nodes \
+  -subj "/CN=roaguard_scan" \
+  -keyout "$TLS_DIR/client.key" -out "$TLS_DIR/client.csr" >/dev/null 2>&1
+openssl x509 -req -in "$TLS_DIR/client.csr" \
+  -CA "$TLS_DIR/ca.pem" -CAkey "$TLS_DIR/ca.key" -CAcreateserial \
+  -days 3650 -out "$TLS_DIR/client.crt" >/dev/null 2>&1
+cat "$TLS_DIR/client.crt" "$TLS_DIR/client.key" >"$TLS_DIR/client.pem"
+rm -f "$TLS_DIR/server.csr" "$TLS_DIR/server.ext" "$TLS_DIR/ca.key" "$TLS_DIR/ca.srl" "$TLS_DIR/server.key" "$TLS_DIR/client.csr"
 chmod 755 "$TLS_DIR"
 chmod 644 "$TLS_DIR"/*
 export ROAGUARD_MONGO_TLS_HARDENED="$TLS_DIR"
@@ -69,7 +78,9 @@ EOF
 }
 
 write_targets "$TMP_DIR/targets-hardened.yaml" 27017 localhost "    tls:
-      ca_file: ${TLS_DIR}/ca.pem"
+      ca_file: ${TLS_DIR}/ca.pem
+      client_cert_file: ${TLS_DIR}/client.crt
+      client_key_file: ${TLS_DIR}/client.key"
 write_targets "$TMP_DIR/targets-weak.yaml" 27018 127.0.0.1 "    tls:
       verify: false"
 
