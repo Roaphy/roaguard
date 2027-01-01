@@ -120,6 +120,16 @@ def expect(report, check, want, allowed=()):
         sys.exit(1)
     print(f"ok: {check} = {got}")
 
+def dump_errors(path):
+    data = json.loads((tmp / path).read_text())
+    for f in data["findings"]:
+        if f["status"] == "ERROR":
+            print(f"ERROR finding in {path}: {f}")
+
+dump_errors("hardened-default.json")
+dump_errors("hardened-full.json")
+dump_errors("weak-default.json")
+dump_errors("weak-full.json")
 hardened_default = load("hardened-default.json")
 for check in ["RG-MD-TLS-001", "RG-MD-TLS-003", "RG-MD-TLS-004", "RG-MD-NET-001", "RG-MD-NET-002", "RG-MD-PRIV-001", "RG-MD-PRIV-002", "RG-MD-AUDIT-001", "RG-MD-ENC-001", "RG-MD-AUTH-002", "RG-MD-AUTH-003", "RG-MD-LIFE-001"]:
     expect(hardened_default, check, "PASS")
