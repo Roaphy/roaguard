@@ -14,5 +14,5 @@ var (
 
 // String returns a single-line human-readable version identifier.
 func String() string {
-	return fmt.Sprintf("roaguard %s (commit %s, built %s)", Version, Commit, Date)
+	return fmt.Sprintf("roaguard %s (commit %s, built %s, ui=%s)", Version, Commit, Date, UI)
 }

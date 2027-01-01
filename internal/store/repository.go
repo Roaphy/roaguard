@@ -20,6 +20,17 @@ type TargetRecord struct {
 	Host   string
 	Port   int
 	Mode   core.ScanMode
+
+	// Console (M5a) extensions. CredentialMode is one of "", "stored",
+	// "password_env", "password_file", "vault_ref"; CredentialRef holds the
+	// reference name for the non-stored modes and is never a secret value.
+	Database       string
+	Username       string
+	TLSJSON        string
+	LabelsJSON     string
+	ParamsJSON     string
+	CredentialMode string
+	CredentialRef  string
 }
 
 // ScanRecord stores summary metadata for one scan run.
@@ -60,6 +71,7 @@ type AuditEvent struct {
 // PostgreSQL backend can share the same core contract.
 type Repository interface {
 	UpsertTarget(ctx context.Context, target TargetRecord) error
+	DeleteTarget(ctx context.Context, name string) error
 	ListTargets(ctx context.Context) ([]TargetRecord, error)
 	SaveScan(ctx context.Context, scan ScanRecord) error
 	GetScan(ctx context.Context, scanID string) (ScanRecord, error)
@@ -72,5 +84,21 @@ type Repository interface {
 	AppendAuditEvent(ctx context.Context, ev AuditEvent) (AuditEvent, error)
 	ListAuditEvents(ctx context.Context) ([]AuditEvent, error)
 	VerifyAuditChain(ctx context.Context) error
+
+	// M5a console state (migration v2). All credential/token/session values
+	// are stored hashed or encrypted; raw secrets never enter these records.
+	CreateAdmin(ctx context.Context, admin AdminRecord) error
+	GetAdmin(ctx context.Context, username string) (AdminRecord, error)
+	CreateSession(ctx context.Context, sess SessionRecord) error
+	GetSession(ctx context.Context, sessionHash string) (SessionRecord, error)
+	DeleteSession(ctx context.Context, sessionHash string) error
+	CreateAPIToken(ctx context.Context, tok APITokenRecord) error
+	GetAPITokenByHash(ctx context.Context, tokenHash string) (APITokenRecord, error)
+	RevokeAPIToken(ctx context.Context, id string) error
+	TouchAPIToken(ctx context.Context, id string, at time.Time) error
+	UpsertCredential(ctx context.Context, cred CredentialRecord) error
+	GetCredential(ctx context.Context, targetName string) (CredentialRecord, error)
+	DeleteCredential(ctx context.Context, targetName string) error
+	HasCredentials(ctx context.Context) (bool, error)
 	Close() error
 }

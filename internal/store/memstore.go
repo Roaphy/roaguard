@@ -27,6 +27,11 @@ type MemStore struct {
 	audit    []AuditEvent
 	hmacKey  []byte
 	redactor evidence.Redactor
+
+	admins      map[string]AdminRecord
+	sessions    map[string]SessionRecord
+	apiTokens   map[string]APITokenRecord
+	credentials map[string]CredentialRecord
 }
 
 // NewMemStore returns an initialized MemStore. If hmacKey is non-empty, audit
@@ -54,6 +59,14 @@ func (m *MemStore) UpsertTarget(_ context.Context, target TargetRecord) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	m.targets[target.Name] = target
+	return nil
+}
+
+// DeleteTarget removes target metadata by Name.
+func (m *MemStore) DeleteTarget(_ context.Context, name string) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.targets, name)
 	return nil
 }
 

@@ -34,7 +34,7 @@ import (
 const (
 	readerMaxConns = 4
 	busyTimeoutMS  = 5000
-	schemaVersion  = 1
+	schemaVersion  = 2
 )
 
 // migration is one ordered schema change. Each migration runs in its own
@@ -108,6 +108,51 @@ var migrations = []migration{
 				prev_hash TEXT NOT NULL,
 				event_hash TEXT NOT NULL
 			)`,
+		},
+	},
+	{
+		// M5a console: single admin, hashed sessions/tokens, encrypted
+		// credentials, and non-secret target extensions. Existing CLI tables
+		// stay compatible; new target columns default to empty.
+		version: 2,
+		stmts: []string{
+			`CREATE TABLE IF NOT EXISTS web_admins (
+				username TEXT PRIMARY KEY,
+				password_hash TEXT NOT NULL,
+				created_at TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS web_sessions (
+				session_hash TEXT PRIMARY KEY,
+				admin TEXT NOT NULL,
+				csrf_hash TEXT NOT NULL,
+				created_at TEXT NOT NULL,
+				expires_at TEXT NOT NULL,
+				last_seen_at TEXT NOT NULL
+			)`,
+			`CREATE TABLE IF NOT EXISTS api_tokens (
+				id TEXT PRIMARY KEY,
+				label TEXT NOT NULL DEFAULT '',
+				token_hash TEXT NOT NULL,
+				prefix TEXT NOT NULL DEFAULT '',
+				created_at TEXT NOT NULL,
+				last_used_at TEXT NOT NULL DEFAULT '',
+				revoked INTEGER NOT NULL DEFAULT 0
+			)`,
+			`CREATE UNIQUE INDEX IF NOT EXISTS api_tokens_hash_idx ON api_tokens(token_hash)`,
+			`CREATE TABLE IF NOT EXISTS target_credentials (
+				target_name TEXT PRIMARY KEY,
+				key_id TEXT NOT NULL,
+				nonce BLOB NOT NULL,
+				ciphertext BLOB NOT NULL,
+				updated_at TEXT NOT NULL
+			)`,
+			`ALTER TABLE targets ADD COLUMN database_name TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE targets ADD COLUMN username TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE targets ADD COLUMN tls_json TEXT NOT NULL DEFAULT '{}'`,
+			`ALTER TABLE targets ADD COLUMN labels_json TEXT NOT NULL DEFAULT '{}'`,
+			`ALTER TABLE targets ADD COLUMN params_json TEXT NOT NULL DEFAULT '{}'`,
+			`ALTER TABLE targets ADD COLUMN credential_mode TEXT NOT NULL DEFAULT ''`,
+			`ALTER TABLE targets ADD COLUMN credential_ref TEXT NOT NULL DEFAULT ''`,
 		},
 	},
 }
@@ -257,15 +302,24 @@ func (s *Store) UpsertTarget(ctx context.Context, target store.TargetRecord) err
 		return errors.New("target name is required")
 	}
 	_, execErr := s.writer.ExecContext(ctx,
-		`INSERT INTO targets(name, engine, flavor, host, port, mode)
-		 VALUES (?, ?, ?, ?, ?, ?)
+		`INSERT INTO targets(name, engine, flavor, host, port, mode, database_name, username, tls_json, labels_json, params_json, credential_mode, credential_ref)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(name) DO UPDATE SET
 		   engine = excluded.engine,
 		   flavor = excluded.flavor,
 		   host = excluded.host,
 		   port = excluded.port,
-		   mode = excluded.mode`,
+		   mode = excluded.mode,
+		   database_name = excluded.database_name,
+		   username = excluded.username,
+		   tls_json = excluded.tls_json,
+		   labels_json = excluded.labels_json,
+		   params_json = excluded.params_json,
+		   credential_mode = excluded.credential_mode,
+		   credential_ref = excluded.credential_ref`,
 		target.Name, target.Engine, target.Flavor, target.Host, target.Port, string(target.Mode),
+		target.Database, target.Username, jsonOrEmpty(target.TLSJSON), jsonOrEmpty(target.LabelsJSON), jsonOrEmpty(target.ParamsJSON),
+		target.CredentialMode, target.CredentialRef,
 	)
 	if execErr != nil {
 		return fmt.Errorf("upsert target: %w", execErr)
@@ -273,10 +327,19 @@ func (s *Store) UpsertTarget(ctx context.Context, target store.TargetRecord) err
 	return nil
 }
 
+// DeleteTarget removes target metadata by Name.
+func (s *Store) DeleteTarget(ctx context.Context, name string) error {
+	_, err := s.writer.ExecContext(ctx, `DELETE FROM targets WHERE name = ?`, name)
+	if err != nil {
+		return fmt.Errorf("delete target: %w", err)
+	}
+	return nil
+}
+
 // ListTargets returns all targets sorted by Name.
 func (s *Store) ListTargets(ctx context.Context) ([]store.TargetRecord, error) {
 	rows, queryErr := s.reader.QueryContext(ctx,
-		`SELECT name, engine, flavor, host, port, mode FROM targets ORDER BY name ASC`)
+		`SELECT name, engine, flavor, host, port, mode, database_name, username, tls_json, labels_json, params_json, credential_mode, credential_ref FROM targets ORDER BY name ASC`)
 	if queryErr != nil {
 		return nil, fmt.Errorf("list targets: %w", queryErr)
 	}
@@ -285,7 +348,8 @@ func (s *Store) ListTargets(ctx context.Context) ([]store.TargetRecord, error) {
 	for rows.Next() {
 		var rec store.TargetRecord
 		var mode string
-		if scanErr := rows.Scan(&rec.Name, &rec.Engine, &rec.Flavor, &rec.Host, &rec.Port, &mode); scanErr != nil {
+		if scanErr := rows.Scan(&rec.Name, &rec.Engine, &rec.Flavor, &rec.Host, &rec.Port, &mode,
+			&rec.Database, &rec.Username, &rec.TLSJSON, &rec.LabelsJSON, &rec.ParamsJSON, &rec.CredentialMode, &rec.CredentialRef); scanErr != nil {
 			return nil, fmt.Errorf("scan target row: %w", scanErr)
 		}
 		rec.Mode = core.ScanMode(mode)
@@ -646,6 +710,13 @@ func (s *Store) Close() error {
 		}
 	}
 	return errors.Join(errs...)
+}
+
+func jsonOrEmpty(s string) string {
+	if s == "" {
+		return "{}"
+	}
+	return s
 }
 
 func formatTime(t time.Time) string {
