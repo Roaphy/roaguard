@@ -281,6 +281,13 @@ func normalizeValue(v any) any {
 }
 
 func commandName(doc bson.M) string {
+	// Map iteration order is randomized: prefer an allowlisted command key
+	// over parameter/modifier keys (e.g. getParameter vs its parameter name).
+	for k := range doc {
+		if allowedCommands[strings.ToLower(k)] {
+			return k
+		}
+	}
 	for k := range doc {
 		return k
 	}
