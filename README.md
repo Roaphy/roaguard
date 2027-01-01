@@ -1,12 +1,14 @@
-# RoaGuard
-
-[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square)](LICENSE)
-[![tests](https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/tests.yml?style=flat-square&label=tests&logo=github)](https://github.com/Roaphy/roaguard/actions/workflows/tests.yml)
-[![gate](https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/gate.yml?style=flat-square&label=gate&logo=github)](https://github.com/Roaphy/roaguard/actions/workflows/gate.yml)
-
-**RoaGuard** (`roaguard`) is a defensive, read-only security configuration auditor for
-open-source databases, designed as a single static Go binary with a CLI and an
-embedded React + Vite web GUI.
+<div align="center">
+  <img src="docs/brand/icon.png" width="88" alt="RoaGuard icon">
+  <h1>RoaGuard</h1>
+  <p><em>RoaGuard (<code>roaguard</code>) is a defensive, read-only security configuration auditor for open-source databases, designed as a single static Go binary with a CLI and an embedded React + Vite web GUI.</em></p>
+  <p>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue?style=flat-square" alt="License: Apache-2.0"></a>
+    <a href="https://github.com/Roaphy/roaguard/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/tests.yml?style=flat-square&amp;label=tests&amp;logo=github" alt="tests"></a>
+    <a href="https://github.com/Roaphy/roaguard/actions/workflows/gate.yml"><img src="https://img.shields.io/github/actions/workflow/status/Roaphy/roaguard/gate.yml?style=flat-square&amp;label=gate&amp;logo=github" alt="gate"></a>
+  </p>
+  <p><sub>A <a href="https://github.com/Roaphy">Roaphy</a> tool</sub></p>
+</div>
 
 It is strictly **not** a penetration-testing tool: no exploitation, brute
 force, injection, password cracking, remote OS shell execution, or

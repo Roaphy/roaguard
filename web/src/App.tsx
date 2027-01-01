@@ -13,7 +13,6 @@ import {
   IconLock,
   IconLogOut,
   IconScan,
-  IconShield,
   IconTarget,
 } from './icons';
 
@@ -119,7 +118,7 @@ export default function App() {
       <main className="boot-screen">
         <section className="boot-card">
           <span className="brand-mark brand-mark-lg">
-            <IconShield width={24} height={24} />
+            <img src="/favicon.svg" alt="" className="brand-icon" />
           </span>
           <span className="eyebrow">RoaGuard · Security Ops</span>
           <strong>Loading console…</strong>
@@ -147,7 +146,7 @@ export default function App() {
       <aside className="sidebar">
         <div className="brand">
           <span className="brand-mark">
-            <IconShield width={18} height={18} />
+            <img src="/favicon.svg" alt="" className="brand-icon" />
           </span>
           <div className="brand-copy">
             <strong>RoaGuard</strong>
