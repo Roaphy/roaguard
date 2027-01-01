@@ -322,7 +322,11 @@ func projectUsers(res bson.M) []map[string]any {
 // parsedOptions. Raw config blobs (which may embed LDAP/KMIP passwords in
 // stringValue entries) are never copied into evidence.
 func (s *session) projectCmdLineOpts(res bson.M, selectVar string) []map[string]any {
+	// MongoDB 8.0 renamed parsedOptions -> parsed in getCmdLineOpts replies.
 	parsed := subDoc(res, "parsedOptions")
+	if len(parsed) == 0 {
+		parsed = subDoc(res, "parsed")
+	}
 	security := subDoc(parsed, "security")
 	netOpts := subDoc(parsed, "net")
 	replication := subDoc(parsed, "replication")
