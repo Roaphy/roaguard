@@ -121,6 +121,8 @@ dump_aborted() {
     mariadb -uroot -p"${ROAGUARD_HARNESS_ROOT_PASSWORD}" -N -e \
     "SHOW GLOBAL STATUS WHERE Variable_name LIKE 'Aborted%'" || true
   docker compose -f "$COMPOSE_FILE" logs --no-color mariadb-hardened 2>/dev/null | grep -iE "aborted|ssl|tls|handshake" | tail -20 || true
+  echo "test-mariadb-harness: MariaDB error log tail"
+  docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened sh -c 'cat /var/lib/mysql/*.err 2>/dev/null | tail -60' || true
 }
 set +e
 run_scan "$TMP_DIR/targets-hardened.yaml" "$TMP_DIR/hardened-default.json"; echo "hardened default scan exit=$?"
