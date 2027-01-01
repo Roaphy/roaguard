@@ -224,9 +224,9 @@ func TestSARIFWriteFileAtomic0600(t *testing.T) {
 		t.Fatal("written SARIF report differs from Marshal output")
 	}
 	if runtime.GOOS != "windows" {
-		info, err := os.Stat(path)
-		if err != nil {
-			t.Fatal(err)
+		info, statErr := os.Stat(path)
+		if statErr != nil {
+			t.Fatal(statErr)
 		}
 		if info.Mode().Perm() != 0o600 {
 			t.Fatalf("SARIF report mode = %04o, want 0600", info.Mode().Perm())

@@ -32,8 +32,8 @@ func TestScanReportFormats(t *testing.T) {
 			switch format {
 			case "json", "sarif":
 				var decoded map[string]any
-				if err := json.Unmarshal(data, &decoded); err != nil {
-					t.Fatalf("%s report is not valid JSON: %v", format, err)
+				if unmarshalErr := json.Unmarshal(data, &decoded); unmarshalErr != nil {
+					t.Fatalf("%s report is not valid JSON: %v", format, unmarshalErr)
 				}
 				if format == "sarif" && decoded["version"] != "2.1.0" {
 					t.Fatalf("SARIF version = %v, want 2.1.0", decoded["version"])
@@ -47,9 +47,9 @@ func TestScanReportFormats(t *testing.T) {
 				}
 			}
 			if runtime.GOOS != "windows" {
-				info, err := os.Stat(reportPath)
-				if err != nil {
-					t.Fatal(err)
+				info, statErr := os.Stat(reportPath)
+				if statErr != nil {
+					t.Fatal(statErr)
 				}
 				if info.Mode().Perm() != 0o600 {
 					t.Fatalf("%s report mode = %04o, want 0600", format, info.Mode().Perm())
