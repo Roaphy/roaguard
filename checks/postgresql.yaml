@@ -1,7 +1,853 @@
 # SPDX-License-Identifier: Apache-2.0
-# Built-in PostgreSQL 15+ starter checks.
+# Built-in PostgreSQL 15+ Phase 1 check catalog.
 # All statements use metadata-only projections and require no access to
-# pg_authid or application data.
+# pg_authid or application data. Mode B checks read only the
+# roaguard_meta.role_auth_state() SECURITY DEFINER projection.
+
+- id: RG-PG-AUTH-001
+  title: Use scram-sha-256 password encryption
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'password_encryption'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "scram-sha-256"
+  rationale: "New password hashes should use SCRAM-SHA-256 instead of the deprecated md5 format."
+  remediation: "Set password_encryption=scram-sha-256 and rotate existing password hashes."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-PASSWORD_ENCRYPTION
+    - PG-16-V-PASSWORD_ENCRYPTION
+    - PG-17-V-PASSWORD_ENCRYPTION
+    - PG-18-V-PASSWORD_ENCRYPTION
+    - PG-19-V-PASSWORD_ENCRYPTION
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-002
+  title: No login role stores an MD5 password hash
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: full
+        mode: full
+        requires:
+          - roaguard_meta.role_auth_state
+        sql: |-
+          SELECT rolname
+          FROM roaguard_meta.role_auth_state()
+          WHERE auth_kind = 'md5'
+          ORDER BY rolname
+          LIMIT 100
+    projection:
+      - rolname
+  expected:
+    rows_none: true
+  rationale: "Role metadata does not expose usable password state in default zero-DDL mode; opt-in Mode B projects only the hash classification."
+  remediation: "Rotate md5 password hashes to scram-sha-256 with password_encryption=scram-sha-256, or apply grants/postgresql-full-auth-state.sql for Mode B coverage."
+  evidence:
+    - rolname
+  ledger_ids:
+    - PG-15-VIEW-ROLES
+    - PG-15-CAT-PG_AUTHID
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+    - "https://www.postgresql.org/docs/15/catalog-pg-authid.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-003
+  title: No login role without a password where password authentication applies
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: full
+        mode: full
+        requires:
+          - roaguard_meta.role_auth_state
+        sql: |-
+          SELECT rolname
+          FROM roaguard_meta.role_auth_state()
+          WHERE auth_kind = 'none'
+          ORDER BY rolname
+          LIMIT 100
+    projection:
+      - rolname
+  expected:
+    rows_none: true
+  rationale: "Login roles without a password can authenticate through trust or cleartext rules; password hash state requires opt-in Mode B."
+  remediation: "Assign a scram-sha-256 password to every login role that uses password authentication, or apply grants/postgresql-full-auth-state.sql for Mode B coverage."
+  evidence:
+    - rolname
+  ledger_ids:
+    - PG-15-VIEW-ROLES
+    - PG-15-CAT-PG_AUTHID
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+    - "https://www.postgresql.org/docs/15/catalog-pg-authid.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-004
+  title: Disallow trust authentication in pg_hba
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_trust
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT line_number,
+                 type,
+                 array_to_string(database, ',') AS database,
+                 array_to_string(user_name, ',') AS user_name,
+                 COALESCE(address, '') AS address,
+                 auth_method
+          FROM pg_catalog.pg_hba_file_rules
+          WHERE error IS NULL AND auth_method = 'trust'
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "Trust authentication allows connections without any credential check."
+  remediation: "Replace trust rules in pg_hba.conf with scram-sha-256 or another credential-based method and reload PostgreSQL."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_SUPERUSER_ONLY
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-005
+  title: Disallow cleartext password authentication in pg_hba
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_password
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT line_number,
+                 type,
+                 array_to_string(database, ',') AS database,
+                 array_to_string(user_name, ',') AS user_name,
+                 COALESCE(address, '') AS address,
+                 auth_method
+          FROM pg_catalog.pg_hba_file_rules
+          WHERE error IS NULL AND auth_method = 'password'
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "The password authentication method sends credentials in cleartext over the connection."
+  remediation: "Replace password rules in pg_hba.conf with scram-sha-256 or another challenge-based method and reload PostgreSQL."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-006
+  title: Disallow deprecated md5 authentication in pg_hba on PostgreSQL 18+
+  engine: postgresql
+  version_range: ">=18.0"
+  severity: low
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_md5
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT line_number,
+                 type,
+                 array_to_string(database, ',') AS database,
+                 array_to_string(user_name, ',') AS user_name,
+                 COALESCE(address, '') AS address,
+                 auth_method
+          FROM pg_catalog.pg_hba_file_rules
+          WHERE error IS NULL AND auth_method = 'md5'
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "PostgreSQL 18 documents md5 password authentication as deprecated and plans to remove it in a future release."
+  remediation: "Replace md5 pg_hba rules with scram-sha-256 and rotate md5 password hashes."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-18-HBA-MD5-DEPRECATED
+    - PG-19-HBA-MD5-DEPRECATED
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/18/auth-pg-hba-conf.html"
+    - "https://www.postgresql.org/docs/18/view-pg-hba-file-rules.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 18-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-007
+  title: LDAP pg_hba rules enable TLS
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_ldap
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT h.line_number,
+                 h.type,
+                 array_to_string(h.database, ',') AS database,
+                 array_to_string(h.user_name, ',') AS user_name,
+                 COALESCE(h.address, '') AS address,
+                 h.auth_method
+          FROM pg_catalog.pg_hba_file_rules h
+          WHERE h.error IS NULL
+            AND h.auth_method = 'ldap'
+            AND NOT EXISTS (
+              SELECT 1
+              FROM unnest(COALESCE(h.options, ARRAY[]::text[])) AS o(opt)
+              WHERE o.opt ~* '^ldaptls[[:space:]]*=[[:space:]]*(1|on|true|yes)$'
+                 OR o.opt ~* 'ldaps://'
+            )
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "LDAP authentication without ldaptls or ldaps sends bind credentials to the directory service in cleartext."
+  remediation: "Add ldaptls=1 to the LDAP rule or use an ldaps:// URL, then reload PostgreSQL."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/15/auth-ldap.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUTH-008
+  title: Superusers cannot authenticate through remote pg_hba rules
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: hba_superuser
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+          - pg_catalog.pg_roles
+        sql: |-
+          SELECT DISTINCT h.line_number,
+                 h.type,
+                 array_to_string(h.database, ',') AS database,
+                 array_to_string(h.user_name, ',') AS user_name,
+                 COALESCE(h.address, '') AS address,
+                 h.auth_method
+          FROM pg_catalog.pg_hba_file_rules h
+          WHERE h.error IS NULL
+            AND h.type IN ('host', 'hostssl', 'hostgssenc')
+            AND h.auth_method <> 'reject'
+            AND (
+              'all' = ANY(h.user_name)
+              OR EXISTS (
+                SELECT 1
+                FROM pg_catalog.pg_roles r
+                WHERE r.rolsuper
+                  AND r.rolname::text = ANY(h.user_name)
+              )
+            )
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "Remote pg_hba rules that match superusers expose the highest-privilege accounts to network authentication."
+  remediation: "Restrict remote pg_hba rules to named non-superuser accounts and use local peer or socket authentication for superusers."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-16-VIEW-HBA_COLUMNS
+    - PG-15-VIEW-ROLES
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-PRIV-001
+  title: Superusers are limited to the allowlist
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_roles
+        sql: |-
+          SELECT COALESCE(string_agg(r.rolname, ',' ORDER BY r.rolname), '') AS superusers
+          FROM pg_catalog.pg_roles r
+          WHERE r.rolsuper
+    projection:
+      - superusers
+  expected:
+    subset_of: ${params.allowed_superusers}
+  rationale: "Every superuser bypasses all database privilege checks and can read or modify any object."
+  remediation: "Revoke SUPERUSER from non-allowlisted roles and use narrowly scoped administrative roles."
+  evidence:
+    - superusers
+  ledger_ids:
+    - PG-15-VIEW-ROLES
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+  params:
+    allowed_superusers:
+      - postgres
+
+- id: RG-PG-PRIV-002
+  title: Powerful role attributes are limited to allowlisted roles
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_roles
+        sql: |-
+          SELECT COALESCE(string_agg(r.rolname, ',' ORDER BY r.rolname), '') AS privileged_roles
+          FROM pg_catalog.pg_roles r
+          WHERE r.rolcreaterole OR r.rolcreatedb OR r.rolreplication OR r.rolbypassrls
+    projection:
+      - privileged_roles
+  expected:
+    subset_of: ${params.allowed_privileged_roles}
+  rationale: "CREATEROLE, CREATEDB, REPLICATION, and BYPASSRLS grant broad control over roles, databases, replication, or row-level security."
+  remediation: "Revoke these attributes from non-allowlisted roles and grant narrowly scoped alternatives instead."
+  evidence:
+    - privileged_roles
+  ledger_ids:
+    - PG-15-VIEW-ROLES
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+  params:
+    allowed_privileged_roles:
+      - postgres
+
+- id: RG-PG-PRIV-003
+  title: Server file and program roles have only allowlisted members
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_auth_members
+          - pg_catalog.pg_roles
+        sql: |-
+          SELECT COALESCE(string_agg(DISTINCT r.rolname, ',' ORDER BY r.rolname), '') AS privileged_members
+          FROM pg_catalog.pg_auth_members m
+          JOIN pg_catalog.pg_roles r ON r.oid = m.member
+          JOIN pg_catalog.pg_roles p ON p.oid = m.roleid
+          WHERE p.rolname IN ('pg_execute_server_program', 'pg_read_server_files', 'pg_write_server_files')
+    projection:
+      - privileged_members
+  expected:
+    subset_of: ${params.allowed_server_file_members}
+  rationale: "These predefined roles allow reading or writing server files or running programs as the database OS user."
+  remediation: "Revoke membership in pg_execute_server_program, pg_read_server_files, and pg_write_server_files from non-allowlisted roles."
+  evidence:
+    - privileged_members
+  ledger_ids:
+    - PG-15-ROLE-SERVER_FILES
+    - PG-15-CAT-PG_AUTH_MEMBERS
+    - PG-15-VIEW-ROLES
+  references:
+    - "https://www.postgresql.org/docs/15/predefined-roles.html"
+    - "https://www.postgresql.org/docs/15/catalog-pg-auth-members.html"
+    - "https://www.postgresql.org/docs/15/view-pg-roles.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+  params:
+    allowed_server_file_members: []
+
+- id: RG-PG-PRIV-004
+  title: PUBLIC lacks CREATE on schema public
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT current_database() AS database,
+                 pg_catalog.has_schema_privilege('public', 'public', 'CREATE') AS public_create
+    projection:
+      - database
+      - public_create
+  expected:
+    column: public_create
+    eq: false
+  rationale: "PUBLIC CREATE on schema public lets every database user create objects in the default schema."
+  remediation: "Run REVOKE CREATE ON SCHEMA public FROM PUBLIC and grant CREATE only to object-owner roles."
+  evidence:
+    - database
+    - public_create
+  ledger_ids:
+    - PG-15-INFO-PRIV_AND_RECOVERY
+    - PG-15-REL-PUBLIC_SCHEMA
+  references:
+    - "https://www.postgresql.org/docs/15/functions-info.html"
+    - "https://www.postgresql.org/docs/15/release-15.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-PRIV-005
+  title: PUBLIC lacks CONNECT on non-template databases
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: low
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_database
+        sql: |-
+          SELECT d.datname AS database
+          FROM pg_catalog.pg_database d
+          WHERE d.datallowconn
+            AND NOT d.datistemplate
+            AND pg_catalog.has_database_privilege('public', d.datname, 'CONNECT')
+          ORDER BY d.datname
+          LIMIT 100
+    projection:
+      - database
+  expected:
+    rows_none: true
+  rationale: "PUBLIC CONNECT lets every role open a session to the database before authentication rules are applied."
+  remediation: "Run REVOKE CONNECT ON DATABASE <name> FROM PUBLIC and grant CONNECT only to required roles."
+  evidence:
+    - database
+  ledger_ids:
+    - PG-15-INFO-PRIV_AND_RECOVERY
+  references:
+    - "https://www.postgresql.org/docs/15/functions-info.html"
+    - "https://www.postgresql.org/docs/15/sql-grant.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-PRIV-006
+  title: SECURITY DEFINER functions pin search_path
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_proc
+        sql: |-
+          SELECT p.proname AS function_name
+          FROM pg_catalog.pg_proc p
+          WHERE p.prosecdef
+            AND COALESCE(array_to_string(p.proconfig, ','), '') NOT LIKE '%search_path=%'
+          ORDER BY p.proname
+          LIMIT 100
+    projection:
+      - function_name
+  expected:
+    rows_none: true
+  rationale: "A SECURITY DEFINER function without a pinned search_path can resolve attacker-controlled objects in the caller schema."
+  remediation: "Alter each SECURITY DEFINER function to SET search_path = pg_catalog, pg_temp."
+  evidence:
+    - function_name
+  ledger_ids:
+    - PG-15-CAT-PG_PROC
+  references:
+    - "https://www.postgresql.org/docs/15/catalog-pg-proc.html"
+    - "https://www.postgresql.org/docs/15/sql-createfunction.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-PRIV-007
+  title: No untrusted procedural languages are installed
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_language
+        sql: |-
+          SELECT l.lanname AS language_name
+          FROM pg_catalog.pg_language l
+          WHERE NOT l.lanpltrusted
+            AND l.lanname NOT IN ('c', 'internal')
+          ORDER BY l.lanname
+          LIMIT 100
+    projection:
+      - language_name
+  expected:
+    rows_none: true
+  rationale: "Untrusted procedural languages allow non-superusers to execute code in the server process unless every user is restricted."
+  remediation: "Drop untrusted procedural languages that are not required, or restrict USAGE on them to superusers."
+  evidence:
+    - language_name
+  ledger_ids:
+    - PG-15-CAT-PG_LANGUAGE
+  references:
+    - "https://www.postgresql.org/docs/15/catalog-pg-language.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-PRIV-008
+  title: lo_compat_privileges is off
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'lo_compat_privileges'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "off"
+  rationale: "lo_compat_privileges allows large objects to bypass normal privilege checks."
+  remediation: "Set lo_compat_privileges=off in postgresql.conf and reload or restart PostgreSQL."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-LO_COMPAT
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-compatible.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-NET-001
+  title: listen_addresses is not wildcard unless allowlisted
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'listen_addresses'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    in: ${params.allowed_listen_addresses}
+  rationale: "A wildcard listen_addresses value exposes PostgreSQL on every network interface."
+  remediation: "Restrict listen_addresses to loopback or specific management addresses, or explicitly allow the value in params.allowed_listen_addresses."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-LISTEN_ADDRESSES
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+  params:
+    allowed_listen_addresses:
+      - localhost
+      - 127.0.0.1
+      - "::1"
+
+- id: RG-PG-NET-002
+  title: No remote pg_hba rule allows all addresses except reject
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: network
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT h.line_number,
+                 h.type,
+                 array_to_string(h.database, ',') AS database,
+                 array_to_string(h.user_name, ',') AS user_name,
+                 COALESCE(h.address, '') AS address,
+                 COALESCE(h.netmask, '') AS netmask,
+                 h.auth_method
+          FROM pg_catalog.pg_hba_file_rules h
+          WHERE h.error IS NULL
+            AND h.type IN ('host', 'hostssl', 'hostgssenc')
+            AND h.auth_method <> 'reject'
+            AND (
+              h.address = 'all'
+              OR h.address IN ('0.0.0.0/0', '::/0')
+              OR (h.address = '0.0.0.0' AND h.netmask = '0.0.0.0')
+              OR (h.address = '::' AND h.netmask IN ('::', '0:0:0:0:0:0:0:0'))
+            )
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - netmask
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "A remote rule that accepts every client address exposes the database to the entire network."
+  remediation: "Restrict remote pg_hba rules to specific trusted address ranges or use reject for unmatched clients."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - netmask
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_COLUMNS
+  references:
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-NET-003
+  title: unix_socket_permissions is 0770 or tighter
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'unix_socket_permissions'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    lte: 770
+  rationale: "World-writable Unix domain sockets allow any local user to attempt database authentication."
+  remediation: "Set unix_socket_permissions=0770 and restrict the socket directory group to trusted local users."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-UNIX_SOCKET_PERMISSIONS
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
 
 - id: RG-PG-TLS-001
   title: Require SSL connections
@@ -31,17 +877,18 @@
     - PG-15-V-SSL
   references:
     - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+    - "https://www.postgresql.org/docs/15/ssl-tcp.html"
   verified:
     status: verified
     source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
     checked: "2026-12-30"
 
-- id: RG-PG-AUTH-001
-  title: Use scram-sha-256 password encryption
+- id: RG-PG-TLS-002
+  title: ssl_min_protocol_version is TLSv1.2 or newer
   engine: postgresql
   version_range: ">=15.0"
   severity: high
-  domain: authentication
+  domain: tls
   kind: config
   query:
     type: variable
@@ -49,41 +896,55 @@
       - id: var
         mode: any
         requires: []
-        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'password_encryption'"
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'ssl_min_protocol_version'"
     projection:
       - Variable_name
       - Value
   expected:
-    eq: "scram-sha-256"
-  rationale: "New password hashes should use SCRAM-SHA-256 instead of the deprecated md5 format."
-  remediation: "Set password_encryption=scram-sha-256 and rotate existing password hashes."
+    in:
+      - TLSv1.2
+      - TLSv1.3
+  rationale: "Deprecated TLS protocol versions have known weaknesses and should not be accepted."
+  remediation: "Set ssl_min_protocol_version=TLSv1.2 or TLSv1.3 in postgresql.conf and reload PostgreSQL."
   evidence:
     - Variable_name
     - Value
   ledger_ids:
-    - PG-15-V-PASSWORD_ENCRYPTION
+    - PG-15-V-SSL_MIN_PROTOCOL
   references:
     - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+    - "https://www.postgresql.org/docs/15/ssl-tcp.html"
   verified:
     status: verified
     source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
     checked: "2026-12-30"
 
-- id: RG-PG-AUTH-004
-  title: Disallow trust authentication in pg_hba
+- id: RG-PG-TLS-003
+  title: Remote pg_hba rules require TLS
   engine: postgresql
   version_range: ">=15.0"
-  severity: critical
-  domain: authentication
+  severity: high
+  domain: tls
   kind: config
   query:
     type: sql
     statements:
-      - id: hba_trust
+      - id: check
         mode: any
         requires:
           - pg_catalog.pg_hba_file_rules
-        sql: "SELECT line_number, type, database, user_name, address, auth_method FROM pg_catalog.pg_hba_file_rules WHERE auth_method = 'trust' LIMIT 100"
+        sql: |-
+          SELECT h.line_number,
+                 h.type,
+                 array_to_string(h.database, ',') AS database,
+                 array_to_string(h.user_name, ',') AS user_name,
+                 COALESCE(h.address, '') AS address,
+                 h.auth_method
+          FROM pg_catalog.pg_hba_file_rules h
+          WHERE h.error IS NULL
+            AND h.auth_method <> 'reject'
+            AND h.type NOT IN ('local', 'hostssl', 'hostgssenc')
+          LIMIT 100
     projection:
       - line_number
       - type
@@ -93,8 +954,8 @@
       - auth_method
   expected:
     rows_none: true
-  rationale: "Trust authentication allows connections without any credential check."
-  remediation: "Replace trust rules in pg_hba.conf with scram-sha-256 or another credential-based method and reload PostgreSQL."
+  rationale: "Remote pg_hba rules that allow non-TLS connection types can transmit credentials and data in cleartext."
+  remediation: "Change remote pg_hba rules to hostssl or hostgssenc and reload PostgreSQL."
   evidence:
     - line_number
     - type
@@ -103,13 +964,607 @@
     - address
     - auth_method
   ledger_ids:
-    - PG-15-VIEW-HBA_SUPERUSER_ONLY
     - PG-15-VIEW-HBA_COLUMNS
     - PG-15-HBA-METHODS
   references:
-    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
     - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
   verified:
     status: verified
     source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-TLS-004
+  title: Scan session negotiated TLS
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: info
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_stat_ssl
+        sql: |-
+          SELECT s.ssl, s.version, s.cipher
+          FROM pg_catalog.pg_stat_ssl s
+          WHERE s.pid = pg_catalog.pg_backend_pid()
+          LIMIT 1
+    projection:
+      - ssl
+      - version
+      - cipher
+  expected:
+    column: ssl
+    eq: true
+  rationale: "The audit connection itself should be encrypted so session data and credentials are protected in transit."
+  remediation: "Enable ssl=on, allow hostssl connections for the scanner role, and keep TLS verification enabled."
+  evidence:
+    - ssl
+    - version
+    - cipher
+  ledger_ids:
+    - PG-15-VIEW-PG_STAT_SSL
+  references:
+    - "https://www.postgresql.org/docs/15/monitoring-stats.html"
+    - "https://www.postgresql.org/docs/15/ssl-tcp.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-TLS-005
+  title: Standby primary_conninfo uses sslmode require or stronger
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT CASE
+            WHEN btrim(setting) = ''
+              OR setting ~* '(^|[[:space:]])sslmode[[:space:]]*=[[:space:]]*(require|verify-ca|verify-full)([[:space:]]|$)'
+            THEN 'ok'
+            ELSE 'violation'
+          END AS conninfo_sslmode
+          FROM pg_catalog.pg_settings
+          WHERE name = 'primary_conninfo'
+    projection:
+      - conninfo_sslmode
+  expected:
+    eq: ok
+  rationale: "A standby that connects with a weak sslmode can send replication credentials over plaintext or accept an untrusted server."
+  remediation: "Set sslmode=require, verify-ca, or verify-full in primary_conninfo and configure a trusted CA."
+  evidence:
+    - conninfo_sslmode
+  ledger_ids:
+    - PG-15-V-PRIMARY_CONNINFO
+    - PG-15-SSLMODE
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-replication.html"
+    - "https://www.postgresql.org/docs/15/libpq-ssl.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-ENC-001
+  title: Data at rest is encrypted
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: encryption
+  kind: manual
+  expected:
+    manual: true
+  rationale: "PostgreSQL does not provide built-in transparent data encryption; storage-level encryption must be verified separately."
+  remediation: "Use encrypted block storage, filesystem encryption, or a vetted TDE extension, and manage keys outside the database host."
+  manual_guidance: "Review the database host or cloud volume encryption configuration, key management, and backup encryption. Confirm data files, WAL, and backups are encrypted at rest and that key access is restricted to administrators."
+  references:
+    - "https://www.postgresql.org/docs/15/encryption-options.html"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUD-001
+  title: pgaudit is loaded and configured
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT CASE
+            WHEN EXISTS (
+              SELECT 1
+              FROM pg_catalog.pg_settings
+              WHERE name = 'shared_preload_libraries'
+                AND 'pgaudit' = ANY(string_to_array(regexp_replace(setting, '[[:space:]]', '', 'g'), ','))
+            )
+            AND EXISTS (
+              SELECT 1
+              FROM pg_catalog.pg_settings
+              WHERE name = 'pgaudit.log'
+                AND lower(btrim(setting)) NOT IN ('', 'none')
+            )
+            THEN 'ok'
+            ELSE 'violation'
+          END AS pgaudit_state
+    projection:
+      - pgaudit_state
+  expected:
+    eq: ok
+  rationale: "Without an audit extension, privileged actions and authentication events leave no database-level audit trail."
+  remediation: "Install pgAudit, add pgaudit to shared_preload_libraries, create the extension, and set pgaudit.log to the required statement classes."
+  evidence:
+    - pgaudit_state
+  ledger_ids:
+    - PG-EXT-PGAUDIT
+  references:
+    - "https://github.com/pgaudit/pgaudit"
+    - "https://www.postgresql.org/docs/15/runtime-config-client.html"
+  verified:
+    status: verified
+    source: "pgAudit documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUD-002
+  title: log_connections is enabled
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: auditing
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT CASE
+            WHEN vartype = 'bool' THEN lower(btrim(setting)) IN ('on', 'true', 'yes', '1')
+            WHEN lower(btrim(setting)) IN ('', 'off', 'false', 'no', '0') THEN false
+            WHEN lower(btrim(setting)) IN ('on', 'true', 'yes', '1', 'all') THEN true
+            WHEN setting ~* '(^|,)[[:space:]]*(receipt|authentication|authorization|setup_durations)[[:space:]]*(,|$)' THEN true
+            ELSE false
+          END AS log_connections_enabled,
+          vartype AS log_connections_type
+          FROM pg_catalog.pg_settings
+          WHERE name = 'log_connections'
+    projection:
+      - log_connections_enabled
+      - log_connections_type
+  expected:
+    column: log_connections_enabled
+    eq: true
+  rationale: "Connection logging records who connected, from where, and whether authentication succeeded."
+  remediation: "Set log_connections=on on PostgreSQL 15-17 or a stage list such as all on PostgreSQL 18+, then reload PostgreSQL."
+  evidence:
+    - log_connections_enabled
+    - log_connections_type
+  ledger_ids:
+    - PG-15-V-LOG_CONNECTIONS
+    - PG-18-V-LOG_CONNECTIONS_STRING
+    - PG-19-V-LOG_CONNECTIONS_BACKCOMPAT
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-logging.html"
+    - "https://www.postgresql.org/docs/18/runtime-config-logging.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUD-003
+  title: log_disconnections is on
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: low
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'log_disconnections'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    eq: "on"
+  rationale: "Disconnection logging records session duration and helps correlate activity with connection events."
+  remediation: "Set log_disconnections=on in postgresql.conf and reload PostgreSQL."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-LOG_CONNECTIONS
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-logging.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUD-004
+  title: log_statement is ddl or stronger
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: low
+  domain: auditing
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'log_statement'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    in:
+      - ddl
+      - mod
+      - all
+  rationale: "Logging at least all DDL statements records schema changes and privilege-related object changes."
+  remediation: "Set log_statement=ddl, mod, or all in postgresql.conf and reload PostgreSQL."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-LOG_STATEMENT
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-logging.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-AUD-005
+  title: log_line_prefix includes time, user, database, and pid
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: low
+  domain: auditing
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT CASE
+            WHEN setting ~ '%[mtn]'
+             AND setting ~ '%u'
+             AND setting ~ '%d'
+             AND setting ~ '%p'
+            THEN 'ok'
+            ELSE 'violation'
+          END AS log_line_prefix_state
+          FROM pg_catalog.pg_settings
+          WHERE name = 'log_line_prefix'
+    projection:
+      - log_line_prefix_state
+  expected:
+    eq: ok
+  rationale: "Log entries without time, user, database, and process identifiers cannot be reliably attributed."
+  remediation: "Set log_line_prefix to include %m, %u, %d, and %p, then reload PostgreSQL."
+  evidence:
+    - log_line_prefix_state
+  ledger_ids:
+    - PG-15-V-LOG_LINE_PREFIX
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-logging.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-LIFE-001
+  title: PostgreSQL major version is within community support
+  engine: postgresql
+  version_range: ">=15.0 <20.0"
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: "Unsupported PostgreSQL release lines no longer receive security fixes from the PostgreSQL project."
+  remediation: "Upgrade to a supported PostgreSQL major release."
+  ledger_ids:
+    - LIFE-PG-15
+    - LIFE-PG-16
+    - LIFE-PG-17
+    - LIFE-PG-18
+    - LIFE-PG-19
+  references:
+    - "https://www.postgresql.org/support/versioning/"
+  verified:
+    status: verified
+    source: "PostgreSQL versioning policy and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-LIFE-002
+  title: Latest known minor version for the PostgreSQL major
+  engine: postgresql
+  version_range: ">=15.0 <20.0"
+  severity: low
+  domain: lifecycle
+  kind: advisory
+  advisory_label: unverified against OS/distro backports
+  fail_on_match: false
+  expected:
+    latest_minor: true
+  rationale: "Staying current with the latest minor release picks up accumulated bug and security fixes."
+  remediation: "Review the latest minor release notes and schedule an upgrade."
+  ledger_ids:
+    - LIFE-PG-15
+    - LIFE-PG-16
+    - LIFE-PG-17
+    - LIFE-PG-18
+    - LIFE-PG-19
+  references:
+    - "https://www.postgresql.org/support/versioning/"
+  verified:
+    status: verified
+    source: "PostgreSQL versioning policy and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-LIFE-003
+  title: Upstream PostgreSQL security advisories
+  engine: postgresql
+  version_range: ">=15.0 <20.0"
+  severity: info
+  domain: lifecycle
+  kind: advisory
+  advisory_label: unverified against OS/distro backports
+  fail_on_match: false
+  expected:
+    advisory: true
+  rationale: "Upstream advisories highlight fixed vulnerabilities without assuming OS or distro backports."
+  remediation: "Verify installed OS and distro package changelogs against the relevant PostgreSQL security advisories."
+  references:
+    - "https://www.postgresql.org/support/security/"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
+    checked: "2026-12-30"
+
+- id: RG-PG-REPL-001
+  title: pg_hba replication rules avoid trust and require TLS
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: high
+  domain: replication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires:
+          - pg_catalog.pg_hba_file_rules
+        sql: |-
+          SELECT h.line_number,
+                 h.type,
+                 array_to_string(h.database, ',') AS database,
+                 array_to_string(h.user_name, ',') AS user_name,
+                 COALESCE(h.address, '') AS address,
+                 h.auth_method
+          FROM pg_catalog.pg_hba_file_rules h
+          WHERE h.error IS NULL
+            AND 'replication' = ANY(h.database)
+            AND (
+              h.auth_method = 'trust'
+              OR h.type NOT IN ('local', 'hostssl', 'hostgssenc')
+            )
+          LIMIT 100
+    projection:
+      - line_number
+      - type
+      - database
+      - user_name
+      - address
+      - auth_method
+  expected:
+    rows_none: true
+  rationale: "Replication rules that use trust or non-TLS connection types expose the replication stream and credentials."
+  remediation: "Use hostssl or hostgssenc with scram-sha-256 for replication rules and reload PostgreSQL."
+  evidence:
+    - line_number
+    - type
+    - database
+    - user_name
+    - address
+    - auth_method
+  ledger_ids:
+    - PG-15-VIEW-HBA_COLUMNS
+    - PG-15-HBA-METHODS
+  references:
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+    - "https://www.postgresql.org/docs/15/view-pg-hba-file-rules.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-REPL-002
+  title: primary_conninfo contains no inline password
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: replication
+  kind: config
+  query:
+    type: sql
+    statements:
+      - id: check
+        mode: any
+        requires: []
+        sql: |-
+          SELECT CASE
+            WHEN setting ~* '(^|[[:space:]])password[[:space:]]*='
+            THEN 'violation'
+            ELSE 'ok'
+          END AS conninfo_password
+          FROM pg_catalog.pg_settings
+          WHERE name = 'primary_conninfo'
+    projection:
+      - conninfo_password
+  expected:
+    eq: ok
+  rationale: "An inline password in primary_conninfo is visible to any role that can read settings and is stored in configuration files."
+  remediation: "Remove password from primary_conninfo and use a passfile or service file with restrictive permissions."
+  evidence:
+    - conninfo_password
+  ledger_ids:
+    - PG-15-V-PRIMARY_CONNINFO
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-replication.html"
+    - "https://www.postgresql.org/docs/15/libpq-connect.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-BKP-001
+  title: archive_mode is on or always
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: low
+  domain: backups
+  kind: config
+  query:
+    type: variable
+    statements:
+      - id: var
+        mode: any
+        requires: []
+        sql: "SELECT name AS \"Variable_name\", setting AS \"Value\" FROM pg_catalog.pg_settings WHERE name = 'archive_mode'"
+    projection:
+      - Variable_name
+      - Value
+  expected:
+    in:
+      - "on"
+      - always
+  rationale: "Continuous WAL archiving is a prerequisite for point-in-time recovery and reliable backups."
+  remediation: "Set archive_mode=on, configure archive_command or archive_library, and restart PostgreSQL."
+  evidence:
+    - Variable_name
+    - Value
+  ledger_ids:
+    - PG-15-V-ARCHIVE_MODE
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-wal.html"
+    - "https://www.postgresql.org/docs/15/continuous-archiving.html"
+  verified:
+    status: verified
+    source: "PostgreSQL 15-19 documentation and phase1 verification ledger"
+    checked: "2026-12-30"
+
+- id: RG-PG-BKP-002
+  title: Backups are encrypted, off-host, and restore-tested
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: backups
+  kind: manual
+  expected:
+    manual: true
+  rationale: "Unencrypted or unverified backups can leak data or fail during recovery."
+  remediation: "Encrypt backups, store copies off-host, and regularly test restore procedures."
+  manual_guidance: "Confirm backups are encrypted at rest and in transit, stored off-host, access-controlled, and restored successfully in a recent test."
+  references:
+    - "https://www.postgresql.org/docs/15/backup.html"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
+    checked: "2026-12-30"
+
+- id: RG-PG-HOST-001
+  title: PostgreSQL data directory permissions are restricted
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: "Host-level file ownership and service isolation protect database data outside SQL controls."
+  remediation: "Restrict data directory ownership to the postgres service user and mode to 0700 or 0750."
+  manual_guidance: "Review the data_directory path and permissions on the database host. Confirm the postgres process user owns it and group or world permissions do not expose data files."
+  ledger_ids:
+    - PG-15-V-FILE_LOCATIONS
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-file-locations.html"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
+    checked: "2026-12-30"
+
+- id: RG-PG-HOST-002
+  title: PostgreSQL pg_hba.conf permissions are restricted
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: "A writable pg_hba.conf lets a local attacker change authentication rules."
+  remediation: "Set pg_hba.conf owner postgres, group postgres, and mode 0600 or 0640."
+  manual_guidance: "Review the pg_hba_file path and permissions on the database host. Confirm only the postgres service user and trusted administrators can modify it."
+  ledger_ids:
+    - PG-15-V-FILE_LOCATIONS
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-file-locations.html"
+    - "https://www.postgresql.org/docs/15/auth-pg-hba-conf.html"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
+    checked: "2026-12-30"
+
+- id: RG-PG-HOST-003
+  title: PostgreSQL SSL private key permissions are restricted
+  engine: postgresql
+  version_range: ">=15.0"
+  severity: medium
+  domain: host
+  kind: host
+  expected:
+    manual: true
+  rationale: "A readable TLS private key lets local users impersonate the database server."
+  remediation: "Set the ssl_key_file owner to postgres and mode to 0600 or 0640."
+  manual_guidance: "Review the ssl_key_file path and permissions on the database host. Confirm the private key is readable only by the postgres service user and trusted administrators."
+  ledger_ids:
+    - PG-15-V-SSL_KEY_FILE
+  references:
+    - "https://www.postgresql.org/docs/15/runtime-config-connection.html"
+    - "https://www.postgresql.org/docs/15/ssl-tcp.html"
+  verified:
+    status: verified
+    source: "Phase 1 manual review procedure (not automated)"
     checked: "2026-12-30"

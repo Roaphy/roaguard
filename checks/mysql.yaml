@@ -1406,7 +1406,7 @@
 
         FROM roaguard_meta.v_accounts
 
-        WHERE has_repl_slave = 1 AND (host_name = ''%'' OR no_tls_required = 1) AND user_name NOT LIKE ''mysql.%'''
+        WHERE has_repl_slave = 1 AND (host_name = ''%'' OR no_tls_required = 1) AND user_name NOT IN (''mysql.pxc.internal.system'', ''mysql.pxc.internal.session'')'
     - id: default
       mode: any
       requires:
@@ -1415,7 +1415,7 @@
 
         FROM mysql.user
 
-        WHERE Repl_slave_priv = ''Y'' AND (Host = ''%'' OR ssl_type = '''') AND User NOT LIKE ''mysql.%'''
+        WHERE Repl_slave_priv = ''Y'' AND (Host = ''%'' OR ssl_type = '''') AND User NOT IN (''mysql.pxc.internal.system'', ''mysql.pxc.internal.session'')'
     projection:
     - violating_replication_accounts
   expected:

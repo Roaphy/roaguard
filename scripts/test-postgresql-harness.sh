@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Starts the hardened and weak PostgreSQL 17 harness instances, runs
-# `roaguard scan` against each, and proves the starter checks emit PASS on the
-# hardened target and FAIL on the weak target.
+# Starts PostgreSQL 15, 17, and 18 hardened and weak harness instances, runs
+# default-mode and Mode B scans against every instance, and verifies every
+# automated check's expected live PASS/FAIL/MANUAL/SKIPPED outcome.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -55,7 +55,7 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-postgresql-harness: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
-    compose logs --no-color --tail=200 >&2 || true
+    compose logs --no-color --tail=300 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
@@ -63,7 +63,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Starting PostgreSQL harness containers..."
+echo "Starting PostgreSQL 15/17/18 hardened and weak harness containers..."
 compose up -d --wait --quiet-pull
 
 echo "Building roaguard..."
@@ -76,7 +76,6 @@ run_scan() {
   local name="$1"
   local targets="$2"
   local want_code="$3"
-  local want_statuses="$4"
   local report="$TMP_DIR/${name}.json"
   local db="$TMP_DIR/${name}.db"
   local stdout="$TMP_DIR/${name}.out"
@@ -97,48 +96,33 @@ run_scan() {
     echo "FAIL: $name scan exited $code, want $want_code" >&2
     cat "$stdout" >&2 || true
     cat "$stderr" >&2 || true
-    return 1
-  fi
-  if ! "$PYTHON_BIN" - "$report" "$want_statuses" <<'PY'
+    if [ -f "$report" ]; then
+      "$PYTHON_BIN" - "$report" >&2 <<'PY' || true
 import json
 import sys
 
-report_path, want_path = sys.argv[1], sys.argv[2]
-with open(want_path, "r", encoding="utf-8") as handle:
-    want = json.load(handle)
-with open(report_path, "r", encoding="utf-8") as handle:
+with open(sys.argv[1], "r", encoding="utf-8") as handle:
     report = json.load(handle)
-got = {finding["check_id"]: finding["status"] for finding in report.get("findings", [])}
-if got != want:
-    raise SystemExit(f"unexpected findings for {report_path}: {got!r}, want {want!r}")
-if len(report.get("targets", [])) != 1:
-    raise SystemExit(f"expected one target in {report_path}")
 for finding in report.get("findings", []):
-    if finding["check_id"] != "RG-PG-AUTH-004":
-        continue
-    evidence = finding.get("redacted_evidence", [])
-    if finding["status"] == "PASS" and evidence != [{"matched_rows": 0}]:
-        raise SystemExit(f"rows_none PASS missing summary evidence: {evidence!r}")
-    if finding["status"] == "FAIL" and not any(row.get("auth_method") == "trust" for row in evidence):
-        raise SystemExit(f"rows_none FAIL missing offending trust rule metadata: {evidence!r}")
+    if finding.get("status") not in {"PASS", "MANUAL"}:
+        print(
+            finding.get("target"),
+            finding.get("check_id"),
+            finding.get("status"),
+            finding.get("reason"),
+            finding.get("redacted_evidence"),
+        )
 PY
-  then
-    echo "FAIL: $name report check failed" >&2
-    cat "$stdout" >&2 || true
-    cat "$stderr" >&2 || true
-    exit 1
+    fi
+    return 1
   fi
-  echo "PASS: $name scan exited $want_code with expected check statuses"
 }
 
-cat >"$TMP_DIR/want-hardened.json" <<'JSON'
-{"RG-PG-TLS-001": "PASS", "RG-PG-AUTH-001": "PASS", "RG-PG-AUTH-004": "PASS"}
-JSON
-cat >"$TMP_DIR/want-weak.json" <<'JSON'
-{"RG-PG-TLS-001": "PASS", "RG-PG-AUTH-001": "FAIL", "RG-PG-AUTH-004": "FAIL"}
-JSON
+run_scan hardened targets-hardened.yaml 0
+run_scan weak targets-weak.yaml 1
 
-run_scan postgresql-hardened targets-hardened.yaml 0 "$TMP_DIR/want-hardened.json"
-run_scan postgresql-weak targets-weak.yaml 1 "$TMP_DIR/want-weak.json"
+echo "Validating harness report outcomes..."
+"$PYTHON_BIN" "$ROOT_DIR/deploy/postgresql-harness/verify.py" \
+  "$TMP_DIR/hardened.json" "$TMP_DIR/weak.json"
 
-echo "PostgreSQL hardened-vs-weak harness passed."
+echo "PostgreSQL 15/17/18 hardened-vs-weak harness passed."

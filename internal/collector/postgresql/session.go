@@ -269,6 +269,11 @@ var capabilityProbes = []struct {
 	{name: "pg_catalog.pg_settings", query: "SELECT 1 FROM pg_catalog.pg_settings LIMIT 0"},
 	{name: "pg_catalog.pg_hba_file_rules", query: "SELECT 1 FROM pg_catalog.pg_hba_file_rules LIMIT 0"},
 	{name: "pg_catalog.pg_stat_ssl", query: "SELECT 1 FROM pg_catalog.pg_stat_ssl LIMIT 0"},
+	{name: "pg_catalog.pg_roles", query: "SELECT 1 FROM pg_catalog.pg_roles LIMIT 0"},
+	{name: "pg_catalog.pg_database", query: "SELECT 1 FROM pg_catalog.pg_database LIMIT 0"},
+	{name: "pg_catalog.pg_proc", query: "SELECT 1 FROM pg_catalog.pg_proc LIMIT 0"},
+	{name: "pg_catalog.pg_language", query: "SELECT 1 FROM pg_catalog.pg_language LIMIT 0"},
+	{name: "pg_catalog.pg_auth_members", query: "SELECT 1 FROM pg_catalog.pg_auth_members LIMIT 0"},
 	{name: "roaguard_meta.role_auth_state", query: "SELECT 1 FROM roaguard_meta.role_auth_state() LIMIT 0"},
 }
 

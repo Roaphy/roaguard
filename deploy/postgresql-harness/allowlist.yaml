@@ -2,6 +2,10 @@ schema_version: 1
 allowed_cidrs:
   - 127.0.0.0/8
 allowed_ports:
-  - 15432
-  - 15433
+  - 15415
+  - 15416
+  - 15417
+  - 15418
+  - 15419
+  - 15420
 allow_loopback: true

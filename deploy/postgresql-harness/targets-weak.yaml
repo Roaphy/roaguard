@@ -1,12 +1,62 @@
 schema_version: 1
 targets:
-  - name: postgresql-weak
+  - name: postgresql15-weak
     engine: postgresql
     host: 127.0.0.1
-    port: 15433
-    database: postgres
+    port: 15416
+    mode: default
     tls:
       insecure_skip_verify: true
     auth:
       username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+  - name: postgresql15-weak-full
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15416
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+  - name: postgresql17-weak
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15418
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+  - name: postgresql17-weak-full
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15418
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+  - name: postgresql18-weak
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15420
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+  - name: postgresql18-weak-full
+    engine: postgresql
+    host: 127.0.0.1
+    port: 15420
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
       password_env: ROAGUARD_SCAN_PASSWORD

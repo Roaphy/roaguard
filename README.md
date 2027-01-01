@@ -19,7 +19,9 @@ audit.
 > and Docker Compose hardened-vs-weak harnesses for both engines. Milestone 3a
 > adds the full Phase 1 MySQL 8.0/8.4, Percona Server 8.4, and PXC 8.4 check
 > catalog (51 ledger-backed checks) with MySQL/Percona/single-node-PXC harness
-> coverage. The full PostgreSQL check catalog (M3b) is next.
+> coverage, and Milestone 3b adds the full Phase 1 PostgreSQL 15–19 check
+> catalog (40 ledger-backed checks) with PostgreSQL 15/17/18 default and Mode B
+> harness coverage.
 
 ## Scope
 
