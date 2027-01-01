@@ -50,11 +50,43 @@ func (s *session) runCommand(ctx context.Context, doc bson.M) (bson.M, error) {
 	callCtx, cancel := s.ctx(ctx)
 	defer cancel()
 	var out bson.M
-	err := s.client.Database("admin").RunCommand(callCtx, doc).Decode(&out)
+	err := s.client.Database("admin").RunCommand(callCtx, commandToD(doc)).Decode(&out)
 	if err != nil {
 		return nil, err
 	}
 	return out, nil
+}
+
+// commandToD renders a command document as an ordered bson.D with the
+// command name first (required by the wire protocol; bson.M map iteration
+// order is randomized and otherwise breaks multi-key commands such as
+// usersInfo with showCredentials/showCustomData modifiers).
+func commandToD(doc bson.M) bson.D {
+	cmdKey := ""
+	for k := range doc {
+		if allowedCommands[strings.ToLower(k)] {
+			cmdKey = k
+			break
+		}
+	}
+	if cmdKey == "" {
+		for k := range doc {
+			cmdKey = k
+			break
+		}
+	}
+	out := bson.D{{Key: cmdKey, Value: doc[cmdKey]}}
+	rest := make([]string, 0, len(doc)-1)
+	for k := range doc {
+		if k != cmdKey {
+			rest = append(rest, k)
+		}
+	}
+	sort.Strings(rest)
+	for _, k := range rest {
+		out = append(out, bson.E{Key: k, Value: doc[k]})
+	}
+	return out
 }
 
 // Fingerprint reads hello + buildInfo on the direct connection.
