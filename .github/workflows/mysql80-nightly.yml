@@ -1,0 +1,33 @@
+name: mysql 8.0 nightly
+
+# Nightly-only MySQL 8.0 harness so AUTH-006 and 8.0 compatibility get live
+# verification without adding MySQL 8.0 to pull-request CI.
+on:
+  schedule:
+    - cron: '27 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mysql80-harness:
+    name: mysql 8.0 nightly
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.27.x'
+          cache: true
+
+      - name: Run MySQL 8.0 hardened-vs-weak harness
+        run: bash scripts/test-mysql80-nightly.sh

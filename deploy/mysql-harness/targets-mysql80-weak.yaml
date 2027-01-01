@@ -1,0 +1,30 @@
+schema_version: 1
+targets:
+  - name: mysql80-weak
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13313
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: mysql80-weak-full
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13313
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3

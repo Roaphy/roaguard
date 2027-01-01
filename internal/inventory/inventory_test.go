@@ -242,6 +242,20 @@ func TestHarnessInventoryFilesParse(t *testing.T) {
 			}
 		}
 	}
+	for _, name := range []string{"targets-mysql80-hardened.yaml", "targets-mysql80-weak.yaml"} {
+		targets, err := LoadTargetsFile(filepath.Join(base, name))
+		if err != nil {
+			t.Fatalf("mysql80 harness %s: %v", name, err)
+		}
+		if len(targets) != 2 {
+			t.Fatalf("mysql80 harness %s targets = %d, want 2", name, len(targets))
+		}
+		for _, target := range targets {
+			if target.Engine != "mysql" || target.Flavor != "mysql" || (target.Mode != core.ModeDefault && target.Mode != core.ModeFull) {
+				t.Fatalf("mysql80 harness %s target = %+v", name, target)
+			}
+		}
+	}
 	pgBase := filepath.Join("..", "..", "deploy", "postgresql-harness")
 	if _, err := LoadAllowlistFile(filepath.Join(pgBase, "allowlist.yaml")); err != nil {
 		t.Fatalf("postgresql harness allowlist: %v", err)

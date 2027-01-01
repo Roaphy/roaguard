@@ -21,7 +21,9 @@ audit.
 > catalog (51 ledger-backed checks) with MySQL/Percona/single-node-PXC harness
 > coverage, and Milestone 3b adds the full Phase 1 PostgreSQL 15–19 check
 > catalog (40 ledger-backed checks) with PostgreSQL 15/17/18 default and Mode B
-> harness coverage.
+> harness coverage. Milestone 4 adds self-contained HTML and SARIF 2.1.0
+> reporters, CLI `grants` and `init` helpers, `scan --format`, ldflags version
+> injection, and a nightly-only MySQL 8.0 harness target.
 
 ## Scope
 
@@ -69,16 +71,43 @@ audit.
 gofmt -l .
 go vet ./...
 go test -race ./...
-CGO_ENABLED=0 go build -o roaguard ./cmd/roaguard
-./roaguard version
+make build
+./bin/roaguard version
 bash scripts/check-hygiene.sh
 ```
 
-Run a scan against the split `allowlist.yaml` and `targets.yaml` files:
+`make build` injects the version (`git describe --tags` or `0.0.0-dev`),
+commit SHA, and UTC build date with `-ldflags`. Override them when needed:
 
 ```bash
-roaguard scan   --allowlist allowlist.yaml   --targets targets.yaml   --db roaguard.db   --report report.json
+make build VERSION=1.0.0 COMMIT=abc123 BUILD_DATE=2027-01-01T00:00:00Z
 ```
+
+Scaffold split `allowlist.yaml` and `targets.yaml` files (secret references
+only, no plaintext passwords), print the embedded least-privilege grants, and
+run a scan:
+
+```bash
+roaguard init --dir ./config
+roaguard grants mysql --mode default
+roaguard grants postgresql --mode full
+roaguard scan \
+  --allowlist config/allowlist.yaml \
+  --targets config/targets.yaml \
+  --db roaguard.db \
+  --format html \
+  --report report.html
+```
+
+`--format` accepts `json` (default), `html`, or `sarif`. Reports are written
+atomically with mode `0600` when `--report FILE` is set, or to stdout when it is
+omitted or `-`. HTML reports are self-contained with no external assets or
+scripts; SARIF output is 2.1.0. Both apply the same redaction rules as JSON.
+
+`roaguard grants` prints the embedded SQL scripts for `mysql`, `percona`, `pxc`,
+or `postgresql`, with `--mode default` (zero-DDL, recommended) or `--mode full`
+(opt-in Mode B). The MySQL 8.0 compatibility harness runs only in the nightly
+workflow (`.github/workflows/mysql80-nightly.yml`), not in pull-request CI.
 
 Exit codes: `0` clean (no `FAIL`/`ERROR`), `1` at least one `FAIL`, `2`
 usage/config/storage error, `3` `ERROR` findings without `FAIL`.

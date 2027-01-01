@@ -1,0 +1,52 @@
+schema_version: 1
+targets:
+  - name: mysql80-hardened
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13312
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+      allowed_replication_accounts:
+        - root@localhost
+  - name: mysql80-hardened-full
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13312
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_wildcard_accounts:
+        - roaguard_scan@%
+        - roaguard_scan_full@%
+      allowed_bind_addresses:
+        - "*"
+        - 0.0.0.0
+        - "::"
+      allowed_super_accounts:
+        - root@localhost
+      allowed_administrative_accounts:
+        - root@localhost
+      allowed_replication_accounts:
+        - root@localhost

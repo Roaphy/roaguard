@@ -11,6 +11,24 @@ read-only transactions for every query batch.
 | MySQL 8.0 / 8.4, Percona Server 8.4, PXC 8.4 | [`grants/mysql-default.sql`](../grants/mysql-default.sql) — creates NO schema/views; omits `mysql.user.authentication_string`. `RG-MY-AUTH-001` returns `MANUAL`. | [`grants/mysql-full-views.sql`](../grants/mysql-full-views.sql) — admin creates `roaguard_meta` `SQL SECURITY DEFINER` boolean views; scanner has zero `mysql.*` access. Automates `RG-MY-AUTH-001`. |
 | PostgreSQL 15–19 | [`grants/postgresql-default.sql`](../grants/postgresql-default.sql) — creates NO schema/functions; no `pg_authid` access. `RG-PG-AUTH-002` and `RG-PG-AUTH-003` return `MANUAL`. | [`grants/postgresql-full-auth-state.sql`](../grants/postgresql-full-auth-state.sql) — admin creates `roaguard_meta.role_auth_state()` (`SECURITY DEFINER`, pinned `search_path = pg_catalog, pg_temp`) returning `(rolname, auth_kind, has_password, valid_until)` only. Automates `RG-PG-AUTH-002` and `RG-PG-AUTH-003`. |
 
+## Printing the embedded scripts
+
+The SQL files above are embedded in the `roaguard` binary and can be printed
+without reading files from disk:
+
+```bash
+roaguard grants mysql --mode default
+roaguard grants percona --mode full
+roaguard grants pxc --mode default
+roaguard grants postgresql --mode full
+```
+
+- `<mysql|percona|pxc>` with `--mode default` prints `grants/mysql-default.sql`;
+  with `--mode full` it prints `grants/mysql-full-views.sql`.
+- `postgresql` with `--mode default` prints `grants/postgresql-default.sql`;
+  with `--mode full` it prints `grants/postgresql-full-auth-state.sql`.
+- Default mode is zero-DDL and recommended; `full` is the opt-in Mode B setup.
+
 ## Metadata reads granted in each mode
 
 - **MySQL / Percona / PXC:** Both grant scripts include the two
