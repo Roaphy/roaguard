@@ -252,14 +252,13 @@ func detectFlavor(versionComment, configured string) (string, error) {
 }
 
 // capabilityProbes are MariaDB-specific: the mysql.user VIEW over
-// global_priv, performance_schema.global_variables, and the Mode B
+// global_priv and the Mode B
 // roaguard_meta views. Names must match `requires` in checks/mariadb.yaml.
 var capabilityProbes = []struct {
 	name  string
 	query string
 }{
 	{name: "mariadb.mysql_user_view", query: "SELECT Host FROM mysql.user LIMIT 0"},
-	{name: "mariadb.global_variables", query: "SELECT VARIABLE_NAME FROM performance_schema.global_variables LIMIT 0"},
 	{name: "mariadb.db_table", query: "SELECT Db FROM mysql.db LIMIT 0"},
 	{name: "mariadb.tables_priv", query: "SELECT Db FROM mysql.tables_priv LIMIT 0"},
 	{name: "mariadb.global_priv", query: "SELECT Host FROM mysql.global_priv LIMIT 0"},

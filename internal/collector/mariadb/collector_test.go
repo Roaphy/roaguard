@@ -50,7 +50,6 @@ func TestCheckGrantsMariaDB(t *testing.T) {
 		"GRANT USAGE ON *.* TO 'roaguard_scan'@'%' IDENTIFIED VIA mysql_native_password USING '$x'",
 		"GRANT SELECT ON `mysql`.`user` TO 'roaguard_scan'@'%'",
 		"GRANT SELECT ON `mysql`.`db` TO 'roaguard_scan'@'%'",
-		"GRANT SELECT ON `performance_schema`.`global_variables` TO 'roaguard_scan'@'%'",
 		"GRANT SELECT ON `roaguard_meta`.`v_accounts` TO 'roaguard_scan'@'%'",
 	}
 	if err := checkGrants(good); err != nil {

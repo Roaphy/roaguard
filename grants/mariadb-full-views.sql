@@ -36,6 +36,5 @@ CREATE USER 'roaguard_scan'@'<SCANNER_HOST>'
   WITH MAX_USER_CONNECTIONS 2;
 
 GRANT SELECT ON roaguard_meta.v_accounts TO 'roaguard_scan'@'<SCANNER_HOST>';
-GRANT SELECT ON performance_schema.global_variables TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON mysql.db TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON mysql.tables_priv TO 'roaguard_scan'@'<SCANNER_HOST>';

@@ -27,7 +27,6 @@ CREATE USER 'roaguard_scan'@'<SCANNER_HOST>'
 GRANT SELECT ON mysql.user TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON mysql.db TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON mysql.tables_priv TO 'roaguard_scan'@'<SCANNER_HOST>';
-GRANT SELECT ON performance_schema.global_variables TO 'roaguard_scan'@'<SCANNER_HOST>';
 
 -- SHOW VARIABLES, SHOW STATUS, and information_schema require no further
 -- privileges for the default MariaDB checks.

@@ -11,10 +11,9 @@ import (
 )
 
 var allowedTableSelects = map[string]bool{
-	"mysql.db":                                    true,
-	"mysql.tables_priv":                           true,
-	"mysql.proxies_priv":                          true,
-	"performance_schema.global_variables":         true,
+	"mysql.db":           true,
+	"mysql.tables_priv":  true,
+	"mysql.proxies_priv": true,
 	"performance_schema.keyring_component_status": true,
 }
 
