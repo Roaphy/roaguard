@@ -31,6 +31,7 @@
               "proxysql",
               "mongodb",
               "redis",
+              "valkey",
               "opensearch",
               "clickhouse",
               "cassandra"
@@ -38,7 +39,7 @@
           },
           "flavor": {
             "type": "string",
-            "enum": ["mysql", "percona", "pxc", "postgresql"]
+            "enum": ["mysql", "percona", "pxc", "postgresql", "mariadb", "mongodb", "redis", "valkey"]
           },
           "host": {
             "type": "string",

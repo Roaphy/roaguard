@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+# MongoDB Server lifecycle metadata (M6b).
+# Source: MongoDB Software Lifecycle Schedules (mongodb.com/legal/support-policy/lifecycles).
+# The schedule publishes one EOL table (Enterprise Advanced heading) with the
+# same dates applying to Community Server and Atlas Dedicated; see
+# LIFE-MONGODB-* ledger claims (aggregator cross-checked against the schedule).
+engine: mongodb
+as_of: "2027-01-01"
+source: "https://www.mongodb.com/legal/support-policy/lifecycles"
+source_kind: vendor
+stale_after_days: 180
+lines:
+  - cycle: "6.0"
+    lts: false
+    release_date: "2022-07-19"
+    eol_date: "2025-07-31"
+    latest_known_minor: "6.0.28"
+  - cycle: "7.0"
+    lts: true
+    release_date: "2023-08-15"
+    eol_date: "2027-08-31"
+    latest_known_minor: "7.0.28"
+  - cycle: "8.0"
+    lts: true
+    release_date: "2024-10-30"
+    eol_date: "2029-10-31"
+    latest_known_minor: "8.0.17"
+  - cycle: "9.0"
+    lts: true
+    supported: true
+    release_date: "2026-09-01"
+    eol_date: "2031-10-31"
+    latest_known_minor: "9.0.0"

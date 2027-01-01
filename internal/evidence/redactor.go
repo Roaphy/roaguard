@@ -60,6 +60,16 @@ var (
 		"mysql-monitor_password":  true,
 		"monitor_password":        true,
 		"mysql-monitor_username":  true,
+		// MongoDB user documents and Redis config values (M6b): SCRAM
+		// credential material and auth secrets must never reach evidence.
+		"customdata":        true,
+		"saltedpassword":    true,
+		"storedkey":         true,
+		"serverkey":         true,
+		"masterauth":        true,
+		"primaryauth":       true,
+		"tls-key-file-pass": true,
+		"requirepass":       true,
 	}
 
 	// Substrings that trigger column removal unless explicitly listed in safeMetadataColumns.
@@ -77,6 +87,12 @@ var (
 		"monitor_password",
 		"priv_json",
 		"global_priv",
+		"masterauth",
+		"primaryauth",
+		"requirepass",
+		"saltedpassword",
+		"storedkey",
+		"serverkey",
 	}
 
 	// Verified non-secret metadata/boolean columns exempt from substring denial.

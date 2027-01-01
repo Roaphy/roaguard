@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package mongodb
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"github.com/Roaphy/roaguard/internal/collector"
+	"github.com/Roaphy/roaguard/internal/netguard"
+	"github.com/Roaphy/roaguard/internal/secrets"
+
+	"go.mongodb.org/mongo-driver/v2/bson"
+)
+
+func testAllowlist(t *testing.T) *netguard.Allowlist {
+	t.Helper()
+	a := &netguard.Allowlist{SchemaVersion: 1, AllowedCIDRs: []string{"127.0.0.0/8"}, AllowedPorts: []int{27017}, AllowLoopback: true}
+	if err := a.Compile(); err != nil {
+		t.Fatal(err)
+	}
+	return a
+}
+
+func TestEngineGuard(t *testing.T) {
+	c := New(testAllowlist(t), secrets.Resolver{})
+	if c.Engine() != "mongodb" {
+		t.Fatalf("Engine() = %q", c.Engine())
+	}
+	_, err := c.Connect(context.Background(), collector.TargetSpec{
+		Name: "x", Engine: "mysql", Host: "127.0.0.1", Port: 27017,
+		Auth: secrets.AuthSpec{Username: "u", PasswordEnv: "PW"},
+	})
+	if err == nil || !strings.Contains(err.Error(), "cannot scan engine") {
+		t.Fatalf("expected engine guard error, got %v", err)
+	}
+}
+
+func TestProjectUsersStripsCredentials(t *testing.T) {
+	res := bson.M{"users": []any{
+		bson.M{
+			"user": "roaguard_scan", "db": "admin",
+			"roles":       []any{bson.M{"role": "roaguardMonitor", "db": "admin"}},
+			"mechanisms":  []any{"SCRAM-SHA-256"},
+			"credentials": bson.M{"SCRAM-SHA-256": bson.M{"saltedPassword": "CANARY_SALTED", "storedKey": "CANARY_STORED"}},
+			"customData":  bson.M{"note": "CANARY_CUSTOM"},
+		},
+	}}
+	rows := projectUsers(res)
+	if len(rows) != 1 {
+		t.Fatalf("rows = %v", rows)
+	}
+	row := rows[0]
+	if row["user"] != "roaguard_scan" || row["roles"] != "roaguardMonitor@admin" || row["mechanisms"] != "SCRAM-SHA-256" {
+		t.Fatalf("projection wrong: %v", row)
+	}
+	for k := range row {
+		if k == "credentials" || k == "customData" {
+			t.Fatalf("credential field %q leaked into projection", k)
+		}
+	}
+}
+
+func TestProjectCmdLineOptsWhitelist(t *testing.T) {
+	s := &session{version: "8.0.14"}
+	res := bson.M{"parsedOptions": bson.M{
+		"security": bson.M{
+			"authorization":             "enabled",
+			"enableLocalhostAuthBypass": true,
+			"transitionToAuth":          false,
+			"keyFile":                   "/etc/mongo-keyfile",
+			"ldap":                      bson.M{"bindPassword": "CANARY_LDAP_PW"},
+			"kmip":                      bson.M{"serverName": "kmip.example"},
+		},
+		"net": bson.M{"bindIp": "127.0.0.1", "tls": bson.M{"mode": "requireTLS"}},
+	}}
+	rows := s.projectCmdLineOpts(res, "")
+	byName := map[string]any{}
+	for _, r := range rows {
+		byName[r["Variable_name"].(string)] = r["Value"]
+	}
+	blob := ""
+	for k, v := range byName {
+		blob += k + "=" + v.(string) + ";"
+	}
+	if strings.Contains(blob, "CANARY_LDAP_PW") || strings.Contains(blob, "bindPassword") || strings.Contains(blob, "/etc/mongo-keyfile") {
+		t.Fatalf("secret config leaked into projection: %s", blob)
+	}
+	if byName["authorization"] != "enabled" || byName["tls_mode"] != "requireTLS" || byName["bind_ip"] != "127.0.0.1" || byName["enableLocalhostAuthBypass"] != "true" || byName["keyfile_configured"] != "true" {
+		t.Fatalf("projection wrong: %s", blob)
+	}
+	one := s.projectCmdLineOpts(res, "tls_mode")
+	if len(one) != 1 || one[0]["Value"] != "requireTLS" {
+		t.Fatalf("$select projection wrong: %v", one)
+	}
+}
+
+func TestProjectGetParameter(t *testing.T) {
+	s := &session{}
+	res := bson.M{"authenticationMechanisms": []any{"SCRAM-SHA-256"}, "ok": float64(1)}
+	rows := s.projectCommandResult("getParameter", res, "authenticationMechanisms")
+	if len(rows) != 1 || rows[0]["Value"] != "SCRAM-SHA-256" {
+		t.Fatalf("getParameter projection: %v", rows)
+	}
+	missing := s.projectCommandResult("getParameter", bson.M{"ok": float64(1)}, "javascriptEnabled")
+	if len(missing) != 1 || missing[0]["Value"] != "" {
+		t.Fatalf("missing parameter row: %v", missing)
+	}
+}

@@ -22,6 +22,9 @@ allowed_ports:
   - 3306
   - 5432
   - 6032
+  - 27017
+  - 6379
+  - 6380
 allow_loopback: true
 `
 
@@ -65,6 +68,33 @@ targets:
     auth:
       username: roaguard_stats
       password_env: ROAGUARD_PROXYSQL_STATS_PASSWORD
+  - name: mongodb-example
+    engine: mongodb
+    flavor: mongodb
+    host: 127.0.0.1
+    port: 27017
+    mode: default
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_MONGODB_SCAN_PASSWORD
+  - name: redis-example
+    engine: redis
+    flavor: redis
+    host: 127.0.0.1
+    port: 6379
+    mode: default
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_REDIS_SCAN_PASSWORD
+  - name: valkey-example
+    engine: valkey
+    flavor: valkey
+    host: 127.0.0.1
+    port: 6380
+    mode: default
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_VALKEY_SCAN_PASSWORD
 `
 
 func runInit(args []string, stdout, stderr io.Writer) int {

@@ -151,6 +151,18 @@ func (s *Server) validateTargetInput(in *targetInput) error {
 		if in.Flavor != "" {
 			return fmt.Errorf("flavor %q is not valid for proxysql", in.Flavor)
 		}
+	case "mongodb":
+		if in.Flavor != "" && in.Flavor != "mongodb" {
+			return fmt.Errorf("flavor %q is not valid for mongodb", in.Flavor)
+		}
+	case "redis":
+		if in.Flavor != "" && in.Flavor != "redis" {
+			return fmt.Errorf("flavor %q is not valid for redis", in.Flavor)
+		}
+	case "valkey":
+		if in.Flavor != "" && in.Flavor != "valkey" {
+			return fmt.Errorf("flavor %q is not valid for valkey", in.Flavor)
+		}
 	}
 	if strings.TrimSpace(in.Host) == "" {
 		return fmt.Errorf("host is required")

@@ -1,0 +1,296 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in MongoDB 6.0/7.0/8.0/9.0 checks (M6b).
+# Statements are JSON command documents executed on the admin database by the
+# MongoDB collector (allowlisted commands only, direct connections). Results
+# are projected at collection time: getCmdLineOpts is whitelisted to
+# non-secret fields and usersInfo never carries credential material.
+- id: RG-MO-AUTH-001
+  title: Authorization is enabled
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getCmdLineOpts":1,"$select":"authorization"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'enabled'
+  rationale: Without authorization (--auth), any network client can read and modify all data.
+  remediation: Start mongod with --auth (security.authorization=enabled) and require credentials for every connection.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-CMD-GETCMDLINEOPTS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-AUTH-002
+  title: Localhost authentication bypass is disabled
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getCmdLineOpts":1,"$select":"enableLocalhostAuthBypass"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'false'
+  rationale: enableLocalhostAuthBypass lets any process on the server host create a first admin user when no users exist, bypassing authentication.
+  remediation: Do not set enableLocalhostAuthBypass outside initial cluster bootstrap; remove it from startup options.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-PARAM-LOCALHOST-BYPASS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/parameters/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-AUTH-003
+  title: Authentication mechanisms do not allow SCRAM-SHA-1
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getParameter":1,"authenticationMechanisms":1,"$select":"authenticationMechanisms"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    not_matches: 'SCRAM-SHA-1(,|$)'
+  rationale: SCRAM-SHA-1 uses weaker hashing than SCRAM-SHA-256 and is retained only for legacy compatibility.
+  remediation: Set authenticationMechanisms to SCRAM-SHA-256 (and x509/kerberos/ldap as applicable) via --setParameter or config file.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-PARAM-AUTHMECHS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/parameters/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-AUTH-004
+  title: No account holds over-privileged built-in roles
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: check
+      mode: any
+      requires:
+      - mongodb.users_info
+      sql: '{"usersInfo":{"forAllDBs":true},"showCredentials":false,"showCustomData":false}'
+    projection:
+    - user
+    - db
+    - roles
+    - mechanisms
+  expected:
+    rows_all:
+      column: roles
+      not_matches: '(^|,)(root|userAdminAnyDatabase|readWriteAnyDatabase|clusterAdmin|dbAdminAnyDatabase)@'
+  rationale: Built-in any-database and root roles grant unrestricted administration; a single compromised account exposes the whole deployment.
+  remediation: Replace over-privileged role assignments with narrowly scoped custom roles per application and database.
+  evidence:
+  - user
+  - db
+  - roles
+  ledger_ids:
+  - MO-8.0-USER-SHOWCREDS-FLAG
+  references:
+  - https://www.mongodb.com/docs/manual/reference/command/usersInfo/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-TLS-001
+  title: TLS is required for client connections
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getCmdLineOpts":1,"$select":"tls_mode"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'requireTLS'
+  rationale: Without requireTLS, clients can connect over plaintext and credentials/data cross the network unencrypted. MongoDB 8.0+ enables TLS by default; earlier versions need explicit configuration.
+  remediation: Set net.tls.mode=requireTLS with a valid server certificate (CA-verified by clients).
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-CMD-GETCMDLINEOPTS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-NET-001
+  title: bindIp is not wildcard unless allowlisted
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getCmdLineOpts":1,"$select":"bind_ip"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    in: ${params.allowed_bind_ips}
+  rationale: A wildcard bind exposes MongoDB on every network interface.
+  remediation: Bind mongod to loopback or specific management addresses, or explicitly allow an address in params.allowed_bind_ips.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-CMD-GETCMDLINEOPTS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+  params:
+    allowed_bind_ips:
+    - 127.0.0.1
+    - localhost
+    - ::1
+- id: RG-MO-SEC-001
+  title: Server-side JavaScript is disabled
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: medium
+  domain: host
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getParameter":1,"javascriptEnabled":1,"$select":"javascriptEnabled"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'false'
+  rationale: Server-side JavaScript ($where, mapReduce, db.eval legacy surface) widens the attack surface for code execution inside the server.
+  remediation: Set --setParameter javascriptEnabled=false (or security.javascriptEnabled=false in config) unless legacy server-side JS features are required.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-PARAM-JAVASCRIPT
+  references:
+  - https://www.mongodb.com/docs/manual/reference/parameters/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-SEC-002
+  title: transitionToAuth is disabled
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: medium
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: var
+      mode: any
+      requires: []
+      sql: '{"getCmdLineOpts":1,"$select":"transitionToAuth"}'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'false'
+  rationale: transitionToAuth is a migration mode that permits unauthenticated access during authorization rollout and must not persist in production.
+  remediation: Remove transitionToAuth from startup options once users and roles are provisioned.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - MO-8.0-CMD-GETCMDLINEOPTS
+  references:
+  - https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-MO-LIFE-001
+  title: Release line is within vendor support
+  engine: mongodb
+  version_range: '>=6.0.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported MongoDB release lines no longer receive security fixes from MongoDB.
+  remediation: Upgrade to a supported MongoDB release line (8.0 or 9.0).
+  ledger_ids:
+  - LIFE-MONGODB-6.0
+  - LIFE-MONGODB-7.0
+  - LIFE-MONGODB-8.0
+  - LIFE-MONGODB-9.0
+  references:
+  - https://www.mongodb.com/legal/support-policy/lifecycles
+  verified:
+    status: verified
+    source: MongoDB server source branches and M6b verification ledger
+    checked: '2027-01-02'

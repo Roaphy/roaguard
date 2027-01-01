@@ -1,0 +1,47 @@
+name: roaguard-redis-harness
+
+# All profiles use host networking on port 6390 and run sequentially (never
+# concurrently): hardened profiles bind loopback inside the container, which
+# Docker published-port forwarding cannot reach.
+x-redis-healthcheck: &redis-healthcheck
+  test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/6390'"]
+  interval: 2s
+  timeout: 3s
+  retries: 60
+  start_period: 5s
+
+x-redis-volumes: &redis-volumes
+  - ${ROAGUARD_REDIS_CONF:?set ROAGUARD_REDIS_CONF}:/etc/redis/redis.conf:ro
+
+x-redis-tls-volumes: &redis-tls-volumes
+  - ${ROAGUARD_REDIS_CONF:?set ROAGUARD_REDIS_CONF}:/etc/redis/redis.conf:ro
+  - ${ROAGUARD_REDIS_TLS_DIR:?set ROAGUARD_REDIS_TLS_DIR}:/harness-tls:ro
+
+services:
+  redis-hardened:
+    image: redis:8.2@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+    network_mode: host
+    command: ["redis-server", "/etc/redis/redis.conf"]
+    volumes: *redis-tls-volumes
+    healthcheck: *redis-healthcheck
+
+  redis-weak:
+    image: redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+    network_mode: host
+    command: ["redis-server", "/etc/redis/redis.conf"]
+    volumes: *redis-volumes
+    healthcheck: *redis-healthcheck
+
+  valkey-hardened:
+    image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    network_mode: host
+    command: ["valkey-server", "/etc/redis/redis.conf"]
+    volumes: *redis-tls-volumes
+    healthcheck: *redis-healthcheck
+
+  valkey-weak:
+    image: valkey/valkey:8.0@sha256:26ee2f6b081262599637dc529105c70e068d35419dcb825de969874db6b153ac
+    network_mode: host
+    command: ["valkey-server", "/etc/redis/redis.conf"]
+    volumes: *redis-volumes
+    healthcheck: *redis-healthcheck

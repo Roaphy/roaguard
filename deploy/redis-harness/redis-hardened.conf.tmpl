@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0
+# Redis/Valkey hardened harness profile (TLS-only, default user off).
+port 0
+tls-port 6390
+tls-cert-file /harness-tls/server.crt
+tls-key-file /harness-tls/server.key
+tls-ca-cert-file /harness-tls/ca.pem
+tls-auth-clients optional
+tls-protocols TLSv1.2 TLSv1.3
+bind 127.0.0.1 -::1
+protected-mode yes
+enable-protected-configs no
+enable-debug-command no
+enable-module-command no
+user default off
+user roaguard_scan on >__SCAN_PASSWORD__ resetkeys -@all +ping +hello +auth +info +config|get +acl|list +acl|getuser +acl|whoami +client|setinfo

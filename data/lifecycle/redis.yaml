@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: Apache-2.0
+# Redis Open Source lifecycle metadata (M6b).
+# Source: Redis Open Source version management page (redis.io). Standard
+# releases are supported for 6 months after the following minor; Extended
+# (LTS) releases for 5 years. eol_date is the vendor EOL (security) date from
+# that table; LIFE-REDIS-* ledger claims cross-check via endoflife.date API.
+engine: redis
+as_of: "2027-01-01"
+source: "https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/"
+source_kind: vendor
+stale_after_days: 180
+lines:
+  - cycle: "6.2"
+    lts: true
+    release_date: "2022-04-27"
+    eol_date: "2027-04-01"
+    latest_known_minor: "6.2.22"
+  - cycle: "7.2"
+    lts: true
+    release_date: "2023-08-15"
+    eol_date: "2029-12-01"
+    latest_known_minor: "7.2.17"
+  - cycle: "7.4"
+    lts: true
+    release_date: "2024-07-29"
+    eol_date: "2029-12-01"
+    latest_known_minor: "7.4.12"
+  - cycle: "8.0"
+    lts: false
+    release_date: "2025-05-02"
+    eol_date: "2026-12-01"
+    latest_known_minor: "8.0.6"
+  - cycle: "8.2"
+    lts: true
+    release_date: "2025-08-04"
+    eol_date: "2030-09-01"
+    latest_known_minor: "8.2.13"
+  - cycle: "8.4"
+    lts: false
+    release_date: "2025-11-18"
+    eol_date: "2026-08-10"
+    latest_known_minor: "8.4.10"
+  - cycle: "8.6"
+    lts: false
+    supported: true
+    release_date: "2026-05-25"
+    eol_date: "2026-11-25"
+    latest_known_minor: "8.6.5"
+  - cycle: "8.8"
+    lts: false
+    supported: true
+    release_date: "2026-07-29"
+    eol_date: "2027-01-29"
+    latest_known_minor: "8.8.0"

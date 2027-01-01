@@ -1,0 +1,42 @@
+name: roaguard-mongodb-harness
+
+x-mongo-healthcheck: &mongo-healthcheck
+  test: ["CMD-SHELL", "mongosh --quiet --eval 'db.runCommand({ping:1}).ok' 127.0.0.1:27017/admin | grep -q 1"]
+  interval: 3s
+  timeout: 5s
+  retries: 60
+  start_period: 15s
+
+services:
+  mongodb-hardened:
+    image: mongo:8.0@sha256:409c6c0c62512e19f2b24460e17d5114ed147d555ef4b782d72c902cb816c81c
+    # Host networking: hardened profile binds 127.0.0.1 inside the container,
+    # which Docker published-port forwarding cannot reach (same lesson as
+    # the MariaDB harness). mongod listens on host loopback :27017.
+    network_mode: host
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    environment:
+      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+    volumes:
+      - ./hardened.conf:/etc/mongod.conf:ro
+      - ${ROAGUARD_MONGO_INIT_JS:?set ROAGUARD_MONGO_INIT_JS}:/docker-entrypoint-initdb.d/10-roaguard.js:ro
+      - ${ROAGUARD_MONGO_TLS_HARDENED:?set ROAGUARD_MONGO_TLS_HARDENED}:/harness-tls:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --tls --tlsCAFile /harness-tls/ca.pem --eval 'db.runCommand({ping:1}).ok' 127.0.0.1:27017/admin | grep -q 1"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+      start_period: 15s
+
+  mongodb-weak:
+    image: mongo:7.0@sha256:2e7d41a1f44c2298ee549ab9be485f1e09fc80864b39d55b2a738d7bd8651208
+    command: ["mongod", "--config", "/etc/mongod.conf"]
+    ports:
+      - "127.0.0.1:27018:27017"
+    environment:
+      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+    volumes:
+      - ./weak.conf:/etc/mongod.conf:ro
+      - ${ROAGUARD_MONGO_INIT_JS:?set ROAGUARD_MONGO_INIT_JS}:/docker-entrypoint-initdb.d/10-roaguard.js:ro
+      - ./weak-init.js:/docker-entrypoint-initdb.d/20-weak.js:ro
+    healthcheck: *mongo-healthcheck

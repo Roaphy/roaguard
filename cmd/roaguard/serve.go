@@ -21,9 +21,11 @@ import (
 	"github.com/Roaphy/roaguard/internal/checks"
 	"github.com/Roaphy/roaguard/internal/collector"
 	mariadbcollector "github.com/Roaphy/roaguard/internal/collector/mariadb"
+	mongodbcollector "github.com/Roaphy/roaguard/internal/collector/mongodb"
 	mysqlcollector "github.com/Roaphy/roaguard/internal/collector/mysql"
 	postgresqlcollector "github.com/Roaphy/roaguard/internal/collector/postgresql"
 	proxysqlcollector "github.com/Roaphy/roaguard/internal/collector/proxysql"
+	rediscollector "github.com/Roaphy/roaguard/internal/collector/redis"
 	"github.com/Roaphy/roaguard/internal/inventory"
 	"github.com/Roaphy/roaguard/internal/lifecycle"
 	"github.com/Roaphy/roaguard/internal/secrets"
@@ -188,6 +190,9 @@ func runServeWith(args []string, stdout, stderr io.Writer, notify func(ctx conte
 		"postgresql": postgresqlcollector.New(allowlist, resolver),
 		"mariadb":    mariadbcollector.New(allowlist, resolver),
 		"proxysql":   proxysqlcollector.New(allowlist, resolver),
+		"mongodb":    mongodbcollector.New(allowlist, resolver),
+		"redis":      rediscollector.NewRedis(allowlist, resolver),
+		"valkey":     rediscollector.NewValkey(allowlist, resolver),
 	}
 	srv, err := webapi.New(webapi.Config{
 		WebUI: webui.Handler(),
