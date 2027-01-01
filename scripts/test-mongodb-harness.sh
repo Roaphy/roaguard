@@ -101,6 +101,17 @@ run_scan() {
     --format json >/dev/null
 }
 
+probe_users() {
+  echo "test-mongodb-harness: scanner usersInfo probe (hardened)"
+  docker compose -f "$COMPOSE_FILE" exec -T mongodb-hardened \
+    mongosh --quiet --tls --tlsCAFile /harness-tls/ca.pem \
+    --tlsCertificateKeyFile /harness-tls/client.pem \
+    -u roaguard_scan -p "$ROAGUARD_SCAN_PASSWORD" --authenticationDatabase admin \
+    --eval 'const r=db.getSiblingDB("admin").runCommand({usersInfo:{forAllDBs:true},showCredentials:false,showCustomData:false}); print("usersInfo ok="+r.ok+" count="+(r.users?r.users.length:"?")+" names="+(r.users?r.users.map(u=>u.user+"@"+u.db).join(","):"")); const a=db.getSiblingDB("admin").runCommand({usersInfo:"roaguard_scan",showCredentials:false,showCustomData:false}); print("byName ok="+a.ok+" count="+(a.users?a.users.length:"?"))' \
+    127.0.0.1:27017/admin || true
+}
+
+probe_users
 set +e
 run_scan "$TMP_DIR/targets-hardened.yaml" "$TMP_DIR/hardened.json"; echo "hardened scan exit=$?"
 run_scan "$TMP_DIR/targets-weak.yaml" "$TMP_DIR/weak.json"; echo "weak scan exit=$?"
