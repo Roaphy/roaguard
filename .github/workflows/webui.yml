@@ -1,0 +1,78 @@
+name: webui
+
+# M5b embedded console: lean npm tree, air-gapped bundle, strict CSP,
+# tagged-Go integration tests, and a hard ui=embedded release assertion.
+
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'internal/webui/**'
+      - 'internal/webapi/**'
+      - 'internal/version/**'
+      - 'cmd/roaguard/**'
+      - '.github/workflows/webui.yml'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES*'
+  push:
+    branches: [main]
+    paths:
+      - 'web/**'
+      - 'internal/webui/**'
+      - 'internal/webapi/**'
+      - 'internal/version/**'
+      - 'cmd/roaguard/**'
+      - '.github/workflows/webui.yml'
+      - 'NOTICE'
+      - 'THIRD_PARTY_NOTICES*'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  webui:
+    name: webui embed check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: web/.nvmrc
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install pinned dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Audit dependencies
+        working-directory: web
+        run: npm audit --audit-level=high
+
+      - name: Typecheck
+        working-directory: web
+        run: npm run lint
+
+      - name: Build embedded assets
+        working-directory: web
+        run: npm run build
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: '1.26.x'
+          cache: true
+
+      - name: Tagged Go tests (race)
+        run: go test -race -tags webui ./...
+
+      - name: Tagged release binary must embed the console
+        run: |
+          CGO_ENABLED=0 go build -tags webui -trimpath -o /tmp/roaguard-webui ./cmd/roaguard
+          out="$(/tmp/roaguard-webui version)"
+          echo "$out"
+          case "$out" in
+            *"ui=embedded"*) ;;
+            *) echo "::error::release binary must report ui=embedded, got: $out"; exit 1 ;;
+          esac

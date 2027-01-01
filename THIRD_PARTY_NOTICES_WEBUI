@@ -1,0 +1,30 @@
+Third-Party Software Notices — Web Console (M5b)
+==================================================
+
+roaguard (Apache-2.0) embeds a React console built with Vite when compiled
+with `-tags webui`. The JavaScript/CSS bundle shipped in release binaries
+contains code from the following runtime npm dependencies, pinned by
+web/package-lock.json (`npm ci` only; see web/package.json):
+
+1. react 19.3.1
+   License: MIT
+   Source: https://github.com/facebook/react
+   Copyright (c) Meta Platforms, Inc. and affiliates.
+
+2. react-dom 19.3.1
+   License: MIT
+   Source: https://github.com/facebook/react
+   Copyright (c) Meta Platforms, Inc. and affiliates.
+
+3. scheduler 0.28.0 (runtime dependency of react-dom)
+   License: MIT
+   Source: https://github.com/facebook/react
+   Copyright (c) Meta Platforms, Inc. and affiliates.
+
+Build-time-only devDependencies (Vite, @vitejs/plugin-react, TypeScript,
+@types/*) are used to produce the bundle but their code is not shipped in
+release binaries; they are pinned in web/package-lock.json for reproducible
+builds and audited in CI (`npm audit --audit-level=high`).
+
+This file is referenced from NOTICE and must be kept in lockstep with
+web/package-lock.json whenever runtime web dependencies change.

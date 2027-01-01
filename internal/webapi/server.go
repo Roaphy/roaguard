@@ -46,6 +46,10 @@ const (
 // key): encrypted credential writes are rejected and startup is handled by
 // the caller when stored credentials exist.
 type Config struct {
+	// WebUI, when non-nil, serves the embedded console at "/" (M5b). API
+	// routes take precedence by mux specificity.
+	WebUI http.Handler
+
 	Store              store.Repository
 	Allowlist          *netguard.Allowlist
 	Vault              *Vault
@@ -255,6 +259,9 @@ func (s *Server) registerRoutes() {
 	m.HandleFunc("GET /api/v1/scans/{id}/events", s.withAuth(s.handleScanEvents))
 	m.HandleFunc("GET /api/v1/scans/{id}/report", s.withAuth(s.handleReport))
 	m.HandleFunc("GET /api/v1/grants/{engine}", s.withAuth(s.handleGrants))
+	if s.cfg.WebUI != nil {
+		m.Handle("/", s.cfg.WebUI)
+	}
 }
 
 // --- helpers ---
