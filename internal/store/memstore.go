@@ -32,6 +32,7 @@ type MemStore struct {
 	sessions    map[string]SessionRecord
 	apiTokens   map[string]APITokenRecord
 	credentials map[string]CredentialRecord
+	waivers     map[string]WaiverRecord
 }
 
 // NewMemStore returns an initialized MemStore. If hmacKey is non-empty, audit
@@ -46,6 +47,7 @@ func NewMemStore(hmacKey []byte) *MemStore {
 		scans:    make(map[string]ScanRecord),
 		findings: make(map[string][]core.Finding),
 		reports:  make(map[string]ReportRecord),
+		waivers:  make(map[string]WaiverRecord),
 		hmacKey:  keyCopy,
 		redactor: evidence.NewRedactor(),
 	}

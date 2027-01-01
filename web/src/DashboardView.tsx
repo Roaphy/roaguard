@@ -11,7 +11,7 @@ import {
   statusRank,
   totalStatusCounts,
 } from './stats';
-import { ErrorAlert, Ring, SeverityBadge, StatusPill, errorText } from './ui';
+import { ErrorAlert, Ring, SeverityBadge, StatusPill, WarningBanner, errorText } from './ui';
 import {
   IconArrowRight,
   IconChevronRight,
@@ -27,7 +27,7 @@ interface RiskCell {
   findings: FindingView[];
 }
 
-const STATUS_KEYS = ['PASS', 'FAIL', 'MANUAL', 'SKIPPED', 'ERROR'] as const;
+const STATUS_KEYS = ['PASS', 'FAIL', 'WAIVED', 'MANUAL', 'SKIPPED', 'ERROR'] as const;
 const SEVERITY_KEYS = [
   { key: 'critical', label: 'Critical' },
   { key: 'high', label: 'High' },
@@ -145,6 +145,7 @@ export default function DashboardView({
       </header>
 
       {error && <ErrorAlert message={error} />}
+      {report?.read_write_credential_warning && <WarningBanner message={report.read_write_credential_warning} />}
 
       {loading ? (
         <div className="panel empty-state">Loading posture from the stored report…</div>
@@ -183,7 +184,8 @@ export default function DashboardView({
                     ariaLabel={`Pass rate ${passRate}%`}
                   />
                   <p className="ring-note">
-                    {counts.pass} pass · {counts.fail} fail · {counts.manual} manual across {total} findings.
+                    {counts.pass} pass · {counts.fail} fail · {counts.waived} waived · {counts.manual} manual across {total}
+                    findings.
                   </p>
                 </div>
                 <div className="severity-rings">
@@ -227,11 +229,13 @@ export default function DashboardView({
                       ? counts.pass
                       : key === 'FAIL'
                         ? counts.fail
-                        : key === 'MANUAL'
-                          ? counts.manual
-                          : key === 'SKIPPED'
-                            ? counts.skipped
-                            : counts.error;
+                        : key === 'WAIVED'
+                          ? counts.waived
+                          : key === 'MANUAL'
+                            ? counts.manual
+                            : key === 'SKIPPED'
+                              ? counts.skipped
+                              : counts.error;
                   const share = total > 0 ? Math.round((count / total) * 100) : 0;
                   return (
                     <button
@@ -272,7 +276,7 @@ export default function DashboardView({
                 </p>
               </div>
               <div className="heat-legend" aria-label="Heatmap legend">
-                {(['FAIL', 'MANUAL', 'ERROR', 'SKIPPED', 'PASS'] as const).map((status) => (
+                {(['FAIL', 'MANUAL', 'WAIVED', 'ERROR', 'SKIPPED', 'PASS'] as const).map((status) => (
                   <span className="heat-legend-item" key={status}>
                     <span className={`heat-swatch heat-${status.toLowerCase()}`} />
                     {status}

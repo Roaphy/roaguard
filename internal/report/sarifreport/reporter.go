@@ -101,13 +101,17 @@ type sarifResultProps struct {
 	ErrorClass       string           `json:"error_class,omitempty"`
 	AdvisoryLabel    string           `json:"advisory_label,omitempty"`
 	RedactedEvidence []map[string]any `json:"redacted_evidence,omitempty"`
+	WaiverOwner      string           `json:"waiver_owner,omitempty"`
+	WaiverReason     string           `json:"waiver_reason,omitempty"`
+	WaiverExpiresAt  string           `json:"waiver_expires_at,omitempty"`
 }
 
 type sarifRunProps struct {
-	RoaguardVersion         string `json:"roaguard_version"`
-	ScanDigestSHA256        string `json:"scan_digest_sha256"`
-	TLSVerificationDisabled bool   `json:"tls_verification_disabled"`
-	CustomChecksEnabled     bool   `json:"custom_checks_enabled"`
+	RoaguardVersion            string `json:"roaguard_version"`
+	ScanDigestSHA256           string `json:"scan_digest_sha256"`
+	TLSVerificationDisabled    bool   `json:"tls_verification_disabled"`
+	CustomChecksEnabled        bool   `json:"custom_checks_enabled"`
+	ReadWriteCredentialWarning string `json:"read_write_credential_warning,omitempty"`
 }
 
 // Marshal renders a deterministic SARIF 2.1.0 log with sanitized findings.
@@ -187,6 +191,23 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 		if f.AdvisoryLabel != "" {
 			message += " (" + f.AdvisoryLabel + ")"
 		}
+		props := sarifResultProps{
+			Target:           f.Target,
+			Status:           string(f.Status),
+			Severity:         string(f.Severity),
+			Domain:           f.Domain,
+			CheckKind:        string(f.Kind),
+			Reason:           f.Reason,
+			ErrorClass:       string(f.ErrorClass),
+			AdvisoryLabel:    f.AdvisoryLabel,
+			RedactedEvidence: f.RedactedEvidence,
+		}
+		if f.Waiver != nil {
+			props.WaiverOwner = f.Waiver.Owner
+			props.WaiverReason = f.Waiver.Reason
+			props.WaiverExpiresAt = f.Waiver.ExpiresAt.UTC().Format("2006-01-02T15:04:05Z")
+			message += " (waived by " + f.Waiver.Owner + " until " + props.WaiverExpiresAt + ")"
+		}
 		result := sarifResult{
 			RuleID:    f.CheckID,
 			RuleIndex: ruleIndex[f.CheckID],
@@ -200,17 +221,7 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 					Kind:               "database",
 				}},
 			}},
-			Properties: sarifResultProps{
-				Target:           f.Target,
-				Status:           string(f.Status),
-				Severity:         string(f.Severity),
-				Domain:           f.Domain,
-				CheckKind:        string(f.Kind),
-				Reason:           f.Reason,
-				ErrorClass:       string(f.ErrorClass),
-				AdvisoryLabel:    f.AdvisoryLabel,
-				RedactedEvidence: f.RedactedEvidence,
-			},
+			Properties: props,
 		}
 		results = append(results, result)
 	}
@@ -232,10 +243,11 @@ func buildLog(out core.ScanResult, digest string) (sarifLog, error) {
 			}},
 			Results: results,
 			Properties: sarifRunProps{
-				RoaguardVersion:         out.RoaguardVersion,
-				ScanDigestSHA256:        digest,
-				TLSVerificationDisabled: out.TLSVerificationDisabled,
-				CustomChecksEnabled:     out.CustomChecksEnabled,
+				RoaguardVersion:            out.RoaguardVersion,
+				ScanDigestSHA256:           digest,
+				TLSVerificationDisabled:    out.TLSVerificationDisabled,
+				CustomChecksEnabled:        out.CustomChecksEnabled,
+				ReadWriteCredentialWarning: out.ReadWriteCredentialWarning,
 			},
 		}},
 	}, nil
@@ -257,6 +269,8 @@ func kindFor(status core.Status) string {
 		return "pass"
 	case core.StatusSkipped:
 		return "notApplicable"
+	case core.StatusWaived:
+		return "review"
 	default:
 		return "open"
 	}
@@ -268,6 +282,9 @@ func levelFor(f core.Finding) string {
 	}
 	if f.Status == core.StatusPass || f.Status == core.StatusSkipped {
 		return "none"
+	}
+	if f.Status == core.StatusWaived {
+		return "note"
 	}
 	switch f.Severity {
 	case core.SeverityCritical, core.SeverityHigh:

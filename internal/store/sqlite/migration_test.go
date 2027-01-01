@@ -80,12 +80,12 @@ func seedV1Database(t *testing.T, path string) {
 	}
 }
 
-// TestV1ToV2MigrationPreservesDataAndAuditChain upgrades a seeded v1
-// database under M5a (v2): scans, findings, targets, and the audit hash
-// chain must survive intact. (Fail-closed behaviour for a newer-than-
-// supported schema is covered by
+// TestV1ToCurrentMigrationPreservesDataAndAuditChain upgrades a seeded v1
+// database under the current schema (v3: M5a console state + M5d waivers):
+// scans, findings, targets, and the audit hash chain must survive intact.
+// (Fail-closed behaviour for a newer-than-supported schema is covered by
 // TestSchemaVersionRecordedAndNewerVersionRejected.)
-func TestV1ToV2MigrationPreservesDataAndAuditChain(t *testing.T) {
+func TestV1ToCurrentMigrationPreservesDataAndAuditChain(t *testing.T) {
 	ctx := context.Background()
 	path := filepath.Join(tempSQLiteDir(t), "v1.db")
 	seedV1Database(t, path)
@@ -96,11 +96,11 @@ func TestV1ToV2MigrationPreservesDataAndAuditChain(t *testing.T) {
 	}
 	defer func() { _ = st.Close() }()
 
-	if got := queryInt(t, st.writer, "PRAGMA user_version"); got != 2 {
-		t.Fatalf("user_version = %d, want 2 after migration", got)
+	if got := queryInt(t, st.writer, "PRAGMA user_version"); got != schemaVersion {
+		t.Fatalf("user_version = %d, want %d after migration", got, schemaVersion)
 	}
-	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "2" {
-		t.Fatalf("schema_meta schema_version = %q, want 2", got)
+	if got := queryString(t, st.writer, "SELECT value FROM schema_meta WHERE key = 'schema_version'"); got != "3" {
+		t.Fatalf("schema_meta schema_version = %q, want 3", got)
 	}
 
 	scan, err := st.GetScan(ctx, "scan-v1-1")

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api, type ScanView, type TargetView } from './api';
-import { type FindingsPreset, formatDate, latestCompleted, shortDigest } from './stats';
+import { type FindingsPreset, formatDate, latestCompleted, shortDigest, totalStatusCounts } from './stats';
 import { ErrorAlert, StatusPill, errorText } from './ui';
 import {
   IconActivity,
@@ -27,6 +27,7 @@ interface ScanSummary {
   findings?: number;
   pass?: number;
   fail?: number;
+  waived?: number;
   manual?: number;
   skipped?: number;
   error?: number;
@@ -93,30 +94,12 @@ export default function ScansView({
   const timelineRef = useRef<HTMLDivElement | null>(null);
 
   const refresh = useCallback(async () => {
+    // GET /api/v1/scans returns summary counts for stored scans and completed
+    // live jobs, so history rows never trigger per-scan report fetches.
     const [nextTargets, nextScans] = await Promise.all([api.listTargets(), api.listScans()]);
-    // A recently finished in-memory job omits counts until it ages out; derive
-    // them from the stored report so history rows never show a blank count.
-    const missing = nextScans.filter(
-      (scan) => scan.status === 'completed' && scan.findings === undefined && !scan.counts,
-    );
-    const hydrated = new Map<string, number>();
-    await Promise.all(
-      missing.map(async (scan) => {
-        try {
-          const report = await api.reportJSON(scan.scan_id);
-          hydrated.set(scan.scan_id, report.findings.length);
-        } catch {
-          /* the history count hint is optional */
-        }
-      }),
-    );
-    const scansWithCounts = nextScans.map((scan) => {
-      const count = hydrated.get(scan.scan_id);
-      return count === undefined ? scan : { ...scan, findings: count };
-    });
     setTargets(nextTargets);
-    setScans(scansWithCounts);
-    return scansWithCounts;
+    setScans(nextScans);
+    return nextScans;
   }, []);
 
   useEffect(() => {
@@ -186,6 +169,7 @@ export default function ScansView({
               findings: numberField(data, 'findings'),
               pass: numberField(data, 'pass'),
               fail: numberField(data, 'fail'),
+              waived: numberField(data, 'waived'),
               manual: numberField(data, 'manual'),
               skipped: numberField(data, 'skipped'),
               error: numberField(data, 'error'),
@@ -292,6 +276,7 @@ export default function ScansView({
     ? [
         ['PASS', summary.pass ?? 0] as const,
         ['FAIL', summary.fail ?? 0] as const,
+        ['WAIVED', summary.waived ?? 0] as const,
         ['MANUAL', summary.manual ?? 0] as const,
         ['SKIPPED', summary.skipped ?? 0] as const,
         ['ERROR', summary.error ?? 0] as const,
@@ -535,7 +520,12 @@ export default function ScansView({
                       ))}
                     </div>
                   </td>
-                  <td>{scan.findings ?? '—'}</td>
+                  <td>
+                    {scan.findings ?? (scan.counts ? totalStatusCounts(scan.counts) : '—')}
+                    {scan.counts && scan.counts.waived > 0 && (
+                      <div className="cell-sub">waived {scan.counts.waived}</div>
+                    )}
+                  </td>
                   <td className="cell-nowrap">{formatDate(scan.started_at)}</td>
                   <td className="cell-right">
                     <div className="row-actions">

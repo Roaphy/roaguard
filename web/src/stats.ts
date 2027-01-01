@@ -11,13 +11,14 @@ export interface FindingsPreset {
 export interface StatusCounts {
   pass: number;
   fail: number;
+  waived: number;
   manual: number;
   skipped: number;
   error: number;
 }
 
 export function emptyStatusCounts(): StatusCounts {
-  return { pass: 0, fail: 0, manual: 0, skipped: 0, error: 0 };
+  return { pass: 0, fail: 0, waived: 0, manual: 0, skipped: 0, error: 0 };
 }
 
 export function countStatuses(findings: FindingView[]): StatusCounts {
@@ -29,6 +30,9 @@ export function countStatuses(findings: FindingView[]): StatusCounts {
         break;
       case 'FAIL':
         counts.fail += 1;
+        break;
+      case 'WAIVED':
+        counts.waived += 1;
         break;
       case 'MANUAL':
         counts.manual += 1;
@@ -46,7 +50,7 @@ export function countStatuses(findings: FindingView[]): StatusCounts {
 }
 
 export function totalStatusCounts(counts: StatusCounts): number {
-  return counts.pass + counts.fail + counts.manual + counts.skipped + counts.error;
+  return counts.pass + counts.fail + counts.waived + counts.manual + counts.skipped + counts.error;
 }
 
 export function countSeverities(findings: FindingView[]): Record<string, number> {
@@ -65,9 +69,10 @@ export function latestCompleted(scans: ScanView[]): ScanView | undefined {
 }
 
 export const STATUS_ORDER: Record<string, number> = {
-  FAIL: 5,
-  ERROR: 4,
-  MANUAL: 3,
+  FAIL: 6,
+  ERROR: 5,
+  MANUAL: 4,
+  WAIVED: 3,
   SKIPPED: 2,
   PASS: 1,
 };

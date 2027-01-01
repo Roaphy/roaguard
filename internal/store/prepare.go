@@ -26,6 +26,12 @@ func PrepareFindings(findings []core.Finding, redactor evidence.Redactor) []core
 		copied.AdvisoryLabel = label
 		copied.References = append([]string(nil), f.References...)
 		copied.BenchmarkRef = append([]string(nil), f.BenchmarkRef...)
+		if f.Waiver != nil {
+			w := *f.Waiver
+			copied.Waiver = &w
+		} else {
+			copied.Waiver = nil
+		}
 		clean[i] = copied
 	}
 	return clean

@@ -29,6 +29,10 @@ const (
 	StatusSkipped Status = "SKIPPED"
 	// StatusError means evaluation could not complete reliably.
 	StatusError Status = "ERROR"
+	// StatusWaived means a FAIL finding matched an active, unexpired waiver.
+	// Waived findings stay visible in reports and never count as FAIL while the
+	// waiver is active; expired waivers evaluate as FAIL again.
+	StatusWaived Status = "WAIVED"
 )
 
 // Severity classifies finding risk.
@@ -87,6 +91,14 @@ type TargetInfo struct {
 	TLSVerified bool     `json:"tls_verified"`
 }
 
+// WaiverAnnotation records the active waiver applied to a FAIL finding.
+type WaiverAnnotation struct {
+	ID        string    `json:"id,omitempty"`
+	Owner     string    `json:"owner"`
+	Reason    string    `json:"reason"`
+	ExpiresAt time.Time `json:"expires_at"`
+}
+
 // Finding represents one deterministic check result for a target.
 type Finding struct {
 	CheckID          string           `json:"check_id"`
@@ -103,6 +115,9 @@ type Finding struct {
 	Remediation      string           `json:"remediation"`
 	References       []string         `json:"references,omitempty"`
 	BenchmarkRef     []string         `json:"benchmark_ref,omitempty"`
+	// Waiver is set only when a FAIL finding is temporarily waived. The
+	// original stored status remains FAIL so expiry restores it automatically.
+	Waiver *WaiverAnnotation `json:"waiver,omitempty"`
 }
 
 // ScanResult is the report envelope matching schemas/report.schema.json.

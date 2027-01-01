@@ -45,19 +45,42 @@ type Job struct {
 	Status     string // running, completed, error, aborted
 	StartedAt  time.Time
 	FinishedAt time.Time
+	Counts     map[string]int
+	Findings   int
+	Digest     string
+	Warning    string
 
 	seq    int64
 	events []Event
 	subs   map[chan Event]struct{}
 }
 
-func (j *Job) view() map[string]any {
+// jobView returns a locked snapshot of a live or recently completed job. A
+// completed job carries summary status counts so clients never need per-scan
+// report fetches to fill history rows.
+func (c *Coordinator) jobView(j *Job) map[string]any {
+	c.mu.Lock()
+	defer c.mu.Unlock()
 	body := map[string]any{
-		"scan_id": j.ID, "targets": j.Targets, "status": j.Status,
+		"scan_id": j.ID, "targets": append([]string(nil), j.Targets...), "status": j.Status,
 		"started_at": j.StartedAt,
 	}
 	if !j.FinishedAt.IsZero() {
 		body["finished_at"] = j.FinishedAt
+	}
+	if j.Counts != nil {
+		counts := make(map[string]int, len(j.Counts))
+		for k, v := range j.Counts {
+			counts[k] = v
+		}
+		body["findings"] = j.Findings
+		body["counts"] = counts
+	}
+	if j.Digest != "" {
+		body["scan_digest_sha256"] = j.Digest
+	}
+	if j.Warning != "" {
+		body["read_write_credential_warning"] = j.Warning
 	}
 	return body
 }
@@ -237,9 +260,16 @@ func (c *Coordinator) Start(ctx context.Context, targets []string) (*Job, error)
 			return nil, &scanStartError{status: http.StatusConflict, msg: ErrTargetBusy.Error()}
 		}
 	}
+	warning := ""
+	for _, rec := range records {
+		if strings.EqualFold(rec.Engine, "proxysql") && rec.Mode == core.ModeFull {
+			warning = core.ReadWriteCredentialWarningText
+			break
+		}
+	}
 	job := &Job{
 		ID: scanID, Targets: append([]string(nil), targets...),
-		Status: "running", StartedAt: s.now(),
+		Status: "running", StartedAt: s.now(), Warning: warning,
 		subs: make(map[chan Event]struct{}),
 	}
 	c.jobs[scanID] = job
@@ -373,31 +403,29 @@ func (c *Coordinator) run(ctx context.Context, job *Job, records []store.TargetR
 	}
 	s.audit(ctx, "coordinator", "scan.completed", "", fmt.Sprintf("scan=%s targets=%d findings=%d", job.ID, len(result.Targets), len(result.Findings)))
 
-	pass, fail, manual, skipped, errs := 0, 0, 0, 0, 0
-	for _, f := range result.Findings {
-		switch f.Status {
-		case core.StatusPass:
-			pass++
-		case core.StatusFail:
-			fail++
-		case core.StatusManual:
-			manual++
-		case core.StatusSkipped:
-			skipped++
-		case core.StatusError:
-			errs++
-		}
-	}
+	waivers, _ := s.cfg.Store.ListWaivers(ctx)
+	counts := countFindingStatuses(reportload.ApplyWaivers(result.Findings, waivers, s.now()))
 	c.emit(job, Event{Type: "scan.completed", Data: map[string]any{
 		"targets": len(result.Targets), "findings": len(result.Findings),
-		"pass": pass, "fail": fail, "manual": manual, "skipped": skipped, "error": errs,
+		"pass": counts["pass"], "fail": counts["fail"], "waived": counts["waived"],
+		"manual": counts["manual"], "skipped": counts["skipped"], "error": counts["error"],
 		"digest": digest,
 	}})
 	// Status flips only after the final event is in the replay buffer, so a
 	// subscriber that snapshots "finished" always replays that event.
+	countsCopy := make(map[string]int, len(counts))
+	for k, v := range counts {
+		countsCopy[k] = v
+	}
 	c.mu.Lock()
 	job.Status = "completed"
 	job.FinishedAt = result.FinishedAt
+	job.Counts = countsCopy
+	job.Findings = len(result.Findings)
+	job.Digest = digest
+	if result.ReadWriteCredentialWarning != "" {
+		job.Warning = result.ReadWriteCredentialWarning
+	}
 	c.mu.Unlock()
 }
 
@@ -486,17 +514,19 @@ func (s *Server) handleStartScan(w http.ResponseWriter, r *http.Request, info *a
 		return
 	}
 	s.auditFrom(r, info, "scan.started", fmt.Sprintf("scan=%s targets=%d", job.ID, len(job.Targets)))
-	writeJSON(w, http.StatusAccepted, job.view())
+	writeJSON(w, http.StatusAccepted, s.coord.jobView(job))
 }
 
-func scanSummaryFromRecord(rec store.ScanRecord, findings []core.Finding) map[string]any {
-	counts := map[string]int{"pass": 0, "fail": 0, "manual": 0, "skipped": 0, "error": 0}
+func countFindingStatuses(findings []core.Finding) map[string]int {
+	counts := map[string]int{"pass": 0, "fail": 0, "waived": 0, "manual": 0, "skipped": 0, "error": 0}
 	for _, f := range findings {
 		switch f.Status {
 		case core.StatusPass:
 			counts["pass"]++
 		case core.StatusFail:
 			counts["fail"]++
+		case core.StatusWaived:
+			counts["waived"]++
 		case core.StatusManual:
 			counts["manual"]++
 		case core.StatusSkipped:
@@ -505,6 +535,11 @@ func scanSummaryFromRecord(rec store.ScanRecord, findings []core.Finding) map[st
 			counts["error"]++
 		}
 	}
+	return counts
+}
+
+func scanSummaryFromRecord(rec store.ScanRecord, findings []core.Finding) map[string]any {
+	counts := countFindingStatuses(findings)
 	names := make([]string, 0, len(rec.Targets))
 	for _, t := range rec.Targets {
 		names = append(names, t.Name)
@@ -517,6 +552,12 @@ func scanSummaryFromRecord(rec store.ScanRecord, findings []core.Finding) map[st
 	if rec.ScanDigestSHA256 != "" {
 		body["scan_digest_sha256"] = rec.ScanDigestSHA256
 	}
+	for _, t := range rec.Targets {
+		if strings.EqualFold(t.Engine, "proxysql") && t.Mode == core.ModeFull {
+			body["read_write_credential_warning"] = core.ReadWriteCredentialWarningText
+			break
+		}
+	}
 	return body
 }
 
@@ -524,9 +565,11 @@ func (s *Server) handleListScans(w http.ResponseWriter, r *http.Request, _ *auth
 	out := []map[string]any{}
 	seen := make(map[string]bool)
 	for _, job := range s.coord.listJobs() {
-		out = append(out, job.view())
+		out = append(out, s.coord.jobView(job))
 		seen[job.ID] = true
 	}
+	waivers, _ := s.cfg.Store.ListWaivers(r.Context())
+	now := s.now()
 	scans, err := s.cfg.Store.ListScans(r.Context())
 	if err == nil {
 		for _, rec := range scans {
@@ -534,6 +577,7 @@ func (s *Server) handleListScans(w http.ResponseWriter, r *http.Request, _ *auth
 				continue
 			}
 			findings, _ := s.cfg.Store.ListFindings(r.Context(), rec.ScanID)
+			findings = reportload.ApplyWaivers(findings, waivers, now)
 			out = append(out, scanSummaryFromRecord(rec, findings))
 		}
 	}
@@ -543,7 +587,7 @@ func (s *Server) handleListScans(w http.ResponseWriter, r *http.Request, _ *auth
 func (s *Server) handleGetScan(w http.ResponseWriter, r *http.Request, _ *authInfo) {
 	id := r.PathValue("id")
 	if job := s.coord.getJob(id); job != nil {
-		writeJSON(w, http.StatusOK, job.view())
+		writeJSON(w, http.StatusOK, s.coord.jobView(job))
 		return
 	}
 	rec, err := s.cfg.Store.GetScan(r.Context(), id)
@@ -552,6 +596,8 @@ func (s *Server) handleGetScan(w http.ResponseWriter, r *http.Request, _ *authIn
 		return
 	}
 	findings, _ := s.cfg.Store.ListFindings(r.Context(), id)
+	waivers, _ := s.cfg.Store.ListWaivers(r.Context())
+	findings = reportload.ApplyWaivers(findings, waivers, s.now())
 	writeJSON(w, http.StatusOK, scanSummaryFromRecord(rec, findings))
 }
 
@@ -631,16 +677,18 @@ func (s *Server) handleScanEvents(w http.ResponseWriter, r *http.Request, _ *aut
 // discover them without hardcoding backend knowledge.
 func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *authInfo) {
 	type engineMeta struct {
-		Engine     string   `json:"engine"`
-		Flavors    []string `json:"flavors"`
-		GrantModes []string `json:"grant_modes"`
-		GrantPath  string   `json:"grant_path"`
+		Engine                     string   `json:"engine"`
+		Flavors                    []string `json:"flavors"`
+		DefaultPort                int      `json:"default_port"`
+		GrantModes                 []string `json:"grant_modes"`
+		GrantPath                  string   `json:"grant_path"`
+		ReadWriteCredentialWarning string   `json:"read_write_credential_warning,omitempty"`
 	}
 	out := []engineMeta{
-		{Engine: "mysql", Flavors: []string{"mysql", "percona", "pxc"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mysql?mode=default"},
-		{Engine: "postgresql", Flavors: []string{"postgresql"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/postgresql?mode=default"},
-		{Engine: "mariadb", Flavors: []string{"mariadb"}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mariadb?mode=default"},
-		{Engine: "proxysql", Flavors: []string{}, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default"},
+		{Engine: "mysql", Flavors: []string{"mysql", "percona", "pxc"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mysql?mode=default"},
+		{Engine: "postgresql", Flavors: []string{"postgresql"}, DefaultPort: 5432, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/postgresql?mode=default"},
+		{Engine: "mariadb", Flavors: []string{"mariadb"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mariadb?mode=default"},
+		{Engine: "proxysql", Flavors: []string{}, DefaultPort: 6032, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default", ReadWriteCredentialWarning: core.ReadWriteCredentialWarningText},
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"engines": out})
 }
@@ -657,7 +705,7 @@ func (s *Server) handleReport(w http.ResponseWriter, r *http.Request, info *auth
 		writeError(w, http.StatusBadRequest, "bad_request", "format must be json, html, or sarif")
 		return
 	}
-	data, _, err := reportload.RenderStored(r.Context(), s.cfg.Store, id, format)
+	data, _, err := reportload.RenderStoredAt(r.Context(), s.cfg.Store, id, format, s.now())
 	if err != nil {
 		if errors.Is(err, store.ErrNotFound) {
 			writeError(w, http.StatusNotFound, "not_found", "scan not found")

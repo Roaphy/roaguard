@@ -55,6 +55,20 @@ type ReportRecord struct {
 	CreatedAt time.Time
 }
 
+// WaiverRecord is an explicit, expiring acceptance of one FAIL finding.
+// Waivers are evaluated at read/render time: while now < ExpiresAt a matching
+// FAIL finding is reported as WAIVED; once expired it evaluates as FAIL again.
+type WaiverRecord struct {
+	ID        string
+	Target    string
+	CheckID   string
+	Owner     string
+	Reason    string
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	CreatedBy string
+}
+
 // AuditEvent is an append-only hash-chained event record.
 type AuditEvent struct {
 	Seq       int64
@@ -84,6 +98,12 @@ type Repository interface {
 	AppendAuditEvent(ctx context.Context, ev AuditEvent) (AuditEvent, error)
 	ListAuditEvents(ctx context.Context) ([]AuditEvent, error)
 	VerifyAuditChain(ctx context.Context) error
+
+	// M5d finding waivers (migration v3). Waivers are auditable records tied
+	// to a target and check ID with a mandatory expiry date.
+	CreateWaiver(ctx context.Context, waiver WaiverRecord) error
+	ListWaivers(ctx context.Context) ([]WaiverRecord, error)
+	DeleteWaiver(ctx context.Context, id string) error
 
 	// M5a console state (migration v2). All credential/token/session values
 	// are stored hashed or encrypted; raw secrets never enter these records.

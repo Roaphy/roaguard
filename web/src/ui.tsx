@@ -33,6 +33,16 @@ export function ErrorAlert({ message }: { message: string }) {
   );
 }
 
+export function WarningBanner({ message }: { message?: string }) {
+  if (!message) return null;
+  return (
+    <div className="alert alert-warning" role="note">
+      <IconAlertTriangle />
+      <span>{message}</span>
+    </div>
+  );
+}
+
 export function Notice({ children }: { children: ReactNode }) {
   return (
     <div className="alert alert-notice" role="status">

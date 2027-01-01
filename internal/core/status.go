@@ -3,7 +3,7 @@
 package core
 
 // Precedence returns the deterministic combination rank for a status.
-// Higher values dominate: SKIPPED > ERROR > MANUAL > FAIL > PASS.
+// Higher values dominate: SKIPPED > ERROR > MANUAL > FAIL > PASS > WAIVED.
 func Precedence(s Status) int {
 	switch s {
 	case StatusSkipped:
@@ -16,6 +16,8 @@ func Precedence(s Status) int {
 		return 2
 	case StatusPass:
 		return 1
+	case StatusWaived:
+		return 0
 	default:
 		// Unknown statuses are treated as errors, never PASS.
 		return 4
@@ -46,10 +48,10 @@ func CombineStatuses(statuses ...Status) Status {
 	return best
 }
 
-// IsValidStatus reports whether s is one of the five canonical statuses.
+// IsValidStatus reports whether s is one of the six canonical statuses.
 func IsValidStatus(s Status) bool {
 	switch s {
-	case StatusPass, StatusFail, StatusManual, StatusSkipped, StatusError:
+	case StatusPass, StatusFail, StatusManual, StatusSkipped, StatusError, StatusWaived:
 		return true
 	default:
 		return false

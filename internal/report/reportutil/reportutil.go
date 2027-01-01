@@ -53,6 +53,12 @@ func Prepare(res core.ScanResult) core.ScanResult {
 		copied.AdvisoryLabel = label
 		copied.References = append([]string(nil), f.References...)
 		copied.BenchmarkRef = append([]string(nil), f.BenchmarkRef...)
+		if f.Waiver != nil {
+			w := *f.Waiver
+			copied.Waiver = &w
+		} else {
+			copied.Waiver = nil
+		}
 		out.Findings[i] = copied
 	}
 	sort.Slice(out.Findings, func(i, j int) bool {
