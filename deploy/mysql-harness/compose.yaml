@@ -1,42 +1,166 @@
 name: roaguard-mysql-harness
 
+x-mysql-common: &mysql-common
+  MYSQL_ROOT_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
+  MYSQL_ROOT_HOST: localhost
+  ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+
+x-mysql-healthcheck: &mysql-healthcheck
+  test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=TCP --ssl-mode=REQUIRED -uroaguard_scan -p\"$${ROAGUARD_SCAN_PASSWORD}\" --silent"]
+  interval: 3s
+  timeout: 5s
+  retries: 60
+  start_period: 15s
+
 services:
   mysql-hardened:
-    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     command:
-      - "--require-secure-transport=ON"
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/usr/local/bin/docker-entrypoint.sh"]
     environment:
-      MYSQL_ROOT_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
-      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+      <<: *mysql-common
+      HARNESS_PROFILE: mysql-hardened
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=999,gid=999
     ports:
       - "127.0.0.1:13306:3306"
     volumes:
       - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
-      - ./hardened.cnf:/etc/mysql/conf.d/docker.cnf:ro
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=TCP --ssl-mode=REQUIRED -uroaguard_scan -p\"$${ROAGUARD_SCAN_PASSWORD}\" --silent"]
-      interval: 2s
-      timeout: 5s
-      retries: 45
-      start_period: 10s
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
+      - ./hardened.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
+      - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck
 
   mysql-weak:
-    image: mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
+    image: mysql:8.4.13@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea
     command:
-      - "--require-secure-transport=OFF"
+      - "--read-only=ON"
+      - "--super-read-only=OFF"
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
     environment:
-      MYSQL_ROOT_PASSWORD: ${ROAGUARD_HARNESS_ROOT_PASSWORD:?set ROAGUARD_HARNESS_ROOT_PASSWORD}
-      ROAGUARD_SCAN_PASSWORD: ${ROAGUARD_SCAN_PASSWORD:?set ROAGUARD_SCAN_PASSWORD}
+      <<: *mysql-common
+      HARNESS_PROFILE: mysql-weak
     ports:
       - "127.0.0.1:13307:3306"
     volumes:
       - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
       - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
-      - ./weak.cnf:/etc/mysql/conf.d/docker.cnf:ro
-    healthcheck:
-      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 --protocol=TCP --ssl-mode=REQUIRED -uroaguard_scan -p\"$${ROAGUARD_SCAN_PASSWORD}\" --silent"]
-      interval: 2s
-      timeout: 5s
-      retries: 45
-      start_period: 10s
+      - ./weak.cnf:/etc/mysql/conf.d/roaguard.cnf:ro
+      - ./mysqlx-weak.cnf:/etc/mysql/conf.d/roaguard-mysqlx.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_WEAK:?set ROAGUARD_MYSQL_TLS_WEAK}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck
+
+  percona-hardened:
+    image: percona/percona-server:8.4.13@sha256:b07e51c6f1875e52db619aca6cf2da877cadbc22185186396085ef51b3c657df
+    command:
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/docker-entrypoint.sh"]
+    environment:
+      <<: *mysql-common
+      HARNESS_PROFILE: percona-hardened
+      PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=1001,gid=1001
+    ports:
+      - "127.0.0.1:13308:3306"
+    volumes:
+      - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
+      - ./hardened.cnf:/etc/my.cnf.d/roaguard.cnf:ro
+      - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck
+
+  percona-weak:
+    image: percona/percona-server:8.4.13@sha256:b07e51c6f1875e52db619aca6cf2da877cadbc22185186396085ef51b3c657df
+    command:
+      - "--read-only=ON"
+      - "--super-read-only=OFF"
+      - "--skip-log-bin"
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
+    environment:
+      <<: *mysql-common
+      HARNESS_PROFILE: percona-weak
+      PERCONA_TELEMETRY_DISABLE: "1"
+    ports:
+      - "127.0.0.1:13309:3306"
+    volumes:
+      - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./weak.cnf:/etc/my.cnf.d/roaguard.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_WEAK:?set ROAGUARD_MYSQL_TLS_WEAK}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck
+
+  pxc-hardened:
+    image: percona/percona-xtradb-cluster:8.4.13@sha256:22a9afd06cb8a1f843cab789de19625d63178d3a1b0e21ff41ffe991b19b48c4
+    command:
+      - "--wsrep-new-cluster"
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
+    entrypoint: ["/bin/sh", "/usr/local/bin/precreate-keyring.sh", "/entrypoint.sh"]
+    environment:
+      <<: *mysql-common
+      HARNESS_PROFILE: pxc-hardened
+      CLUSTER_NAME: roaguard-pxc-hardened
+      XTRABACKUP_PASSWORD: roaguard-xtrabackup-harness-only
+      PERCONA_TELEMETRY_DISABLE: "1"
+    tmpfs:
+      - /var/lib/mysql-keyring:mode=750,uid=1001,gid=1001
+    ports:
+      - "127.0.0.1:13310:3306"
+    volumes:
+      - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./precreate-keyring.sh:/usr/local/bin/precreate-keyring.sh:ro
+      - ./hardened.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard.cnf:ro
+      - ./pxc-hardened.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard-pxc.cnf:ro
+      - ./keyring/mysqld.my:/usr/sbin/mysqld.my:ro
+      - ./keyring/component_keyring_file.cnf:/usr/lib64/mysql/plugin/component_keyring_file.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_HARDENED:?set ROAGUARD_MYSQL_TLS_HARDENED}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck
+
+  pxc-weak:
+    image: percona/percona-xtradb-cluster:8.4.13@sha256:22a9afd06cb8a1f843cab789de19625d63178d3a1b0e21ff41ffe991b19b48c4
+    command:
+      - "--wsrep-new-cluster"
+      - "--read-only=ON"
+      - "--super-read-only=OFF"
+      - "--ssl-ca=/harness-tls-src/ca.pem"
+      - "--ssl-cert=/harness-tls-src/server.crt"
+      - "--ssl-key=/harness-tls-src/server.key"
+    environment:
+      <<: *mysql-common
+      HARNESS_PROFILE: pxc-weak
+      CLUSTER_NAME: roaguard-pxc-weak
+      XTRABACKUP_PASSWORD: roaguard-xtrabackup-harness-only
+      PERCONA_TELEMETRY_DISABLE: "1"
+    ports:
+      - "127.0.0.1:13311:3306"
+    volumes:
+      - ../../grants/mysql-default.sql:/grants/mysql-default.sql:ro
+      - ../../grants/mysql-full-views.sql:/grants/mysql-full-views.sql:ro
+      - ./init.sh:/docker-entrypoint-initdb.d/10-roaguard.sh:ro
+      - ./weak.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard.cnf:ro
+      - ./pxc-weak.cnf:/etc/percona-xtradb-cluster.conf.d/roaguard-pxc.cnf:ro
+      - ${ROAGUARD_MYSQL_TLS_WEAK:?set ROAGUARD_MYSQL_TLS_WEAK}:/harness-tls-src:ro
+    healthcheck: *mysql-healthcheck

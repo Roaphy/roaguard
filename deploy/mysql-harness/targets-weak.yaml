@@ -2,10 +2,85 @@ schema_version: 1
 targets:
   - name: mysql-weak
     engine: mysql
+    flavor: mysql
     host: 127.0.0.1
     port: 13307
+    mode: default
     tls:
       insecure_skip_verify: true
     auth:
       username: roaguard_scan
       password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: mysql-weak-full
+    engine: mysql
+    flavor: mysql
+    host: 127.0.0.1
+    port: 13307
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: percona-weak
+    engine: mysql
+    flavor: percona
+    host: 127.0.0.1
+    port: 13309
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: percona-weak-full
+    engine: mysql
+    flavor: percona
+    host: 127.0.0.1
+    port: 13309
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: pxc-weak
+    engine: mysql
+    flavor: pxc
+    host: 127.0.0.1
+    port: 13311
+    mode: default
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3
+  - name: pxc-weak-full
+    engine: mysql
+    flavor: pxc
+    host: 127.0.0.1
+    port: 13311
+    mode: full
+    tls:
+      insecure_skip_verify: true
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    param_overrides:
+      allowed_tls_versions:
+        - TLSv1.3

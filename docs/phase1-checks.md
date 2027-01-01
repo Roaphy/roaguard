@@ -68,7 +68,7 @@ documentation URLs instead.
 | RG-MY-NET-003 | X Plugin `mysqlx_bind_address` not wildcard when active | `default`/`full` | medium | `MY-8.0-V-MYSQLX_BIND_ADDRESS`, `MY-8.4-V-MYSQLX_BIND_ADDRESS` |
 | RG-MY-TLS-001 | `require_secure_transport` is ON | `default`/`full` | high | `MY-8.0-V-REQUIRE_SECURE_TRANSPORT`, `MY-8.4-V-REQUIRE_SECURE_TRANSPORT` |
 | RG-MY-TLS-002 | `tls_version` allows only TLSv1.2 / TLSv1.3 | `default`/`full` | high | `MY-8.0-V-TLS_VERSION`, `MY-8.4-V-TLS_VERSION` |
-| RG-MY-TLS-003 | `ssl_cipher` / `tls_ciphersuites` exclude NULL/EXPORT/RC4/DES/MD5 | `default`/`full` | medium | `MY-8.0-V-SSL_CIPHER`, `MY-8.4-V-TLS_CIPHERSUITES` |
+| RG-MY-TLS-003 | `ssl_cipher` / `tls_ciphersuites` exclude NULL/EXPORT/RC4/DES/MD5/SHA-1/CCM_8 | `default`/`full` | medium | `MY-8.0-V-SSL_CIPHER`, `MY-8.4-V-TLS_CIPHERSUITES` |
 | RG-MY-TLS-004 | Server certificate expiry (`Ssl_server_not_after`) >= threshold | `default`/`full` | medium | `MY-8.0-S-SSL_SERVER_NOT_AFTER`, `MY-8.4-S-SSL_SERVER_NOT_AFTER` |
 | RG-MY-TLS-005 | Remote-reachable accounts require TLS (`ssl_type` non-empty) | `default`/`full` | medium | `MY-8.4-T-USER_COLUMNS` |
 | RG-MY-TLS-006 | Scan session negotiated TLS (`Ssl_cipher`, informational) | `default`/`full` | info | `MY-8.0-S-SSL_CIPHER`, `MY-8.4-S-SSL_CIPHER` |

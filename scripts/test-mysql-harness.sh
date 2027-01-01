@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
-# Starts the hardened and weak MySQL 8.4 harness instances, runs `roaguard scan`
-# against each, and proves the starter checks emit PASS on the hardened target
-# and FAIL on the weak target.
+# Starts the MySQL 8.4, Percona Server 8.4, and single-node PXC 8.4 hardened
+# and weak harness instances, runs default-mode and Mode B scans, and verifies
+# every automated check's expected PASS/FAIL/MANUAL/SKIPPED outcome.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -20,6 +20,10 @@ if ! docker compose version >/dev/null 2>&1; then
   echo "test-mysql-harness: docker compose v2 is required" >&2
   exit 2
 fi
+if ! command -v openssl >/dev/null 2>&1; then
+  echo "test-mysql-harness: openssl is required to generate harness TLS certificates" >&2
+  exit 2
+fi
 
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
@@ -31,6 +35,34 @@ if ! command -v "$PYTHON_BIN" >/dev/null 2>&1; then
 fi
 
 TMP_DIR="$(mktemp -d)"
+TLS_HARDENED="$TMP_DIR/tls-hardened"
+TLS_WEAK="$TMP_DIR/tls-weak"
+
+generate_tls() {
+  local dir="$1"
+  local days="$2"
+  mkdir -p "$dir"
+  openssl req -x509 -newkey rsa:2048 -nodes -days 3650 \
+    -subj "/CN=roaguard-harness-ca" \
+    -keyout "$dir/ca.key" -out "$dir/ca.pem" >/dev/null 2>&1
+  openssl req -newkey rsa:2048 -nodes \
+    -subj "/CN=localhost" \
+    -keyout "$dir/server.key" -out "$dir/server.csr" >/dev/null 2>&1
+  printf 'subjectAltName=DNS:localhost,IP:127.0.0.1\nextendedKeyUsage=serverAuth\n' >"$dir/server.ext"
+  openssl x509 -req -in "$dir/server.csr" \
+    -CA "$dir/ca.pem" -CAkey "$dir/ca.key" -CAcreateserial \
+    -days "$days" -extfile "$dir/server.ext" -out "$dir/server.crt" >/dev/null 2>&1
+  rm -f "$dir/server.csr" "$dir/server.ext" "$dir/ca.key" "$dir/ca.srl"
+  chmod 755 "$dir"
+  chmod 644 "$dir"/*
+}
+
+generate_tls "$TLS_HARDENED" 3650
+generate_tls "$TLS_WEAK" 1
+chmod 755 "$TMP_DIR"
+export ROAGUARD_MYSQL_TLS_HARDENED="$TLS_HARDENED"
+export ROAGUARD_MYSQL_TLS_WEAK="$TLS_WEAK"
+
 compose() {
   docker compose -f "$COMPOSE_FILE" "$@"
 }
@@ -40,7 +72,7 @@ cleanup() {
   if [ "$status" -ne 0 ]; then
     echo "test-mysql-harness: failed (exit $status); container diagnostics:" >&2
     compose ps -a >&2 || true
-    compose logs --no-color --tail=200 >&2 || true
+    compose logs --no-color --tail=1200 >&2 || true
   fi
   compose down -v --remove-orphans >/dev/null 2>&1 || true
   rm -rf "$TMP_DIR"
@@ -48,8 +80,13 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo "Starting MySQL harness containers..."
+echo "Starting MySQL, Percona, and PXC harness containers..."
 compose up -d --wait --quiet-pull
+
+echo "Configuring a plaintext replication channel fixture on mysql-weak..."
+compose exec -T mysql-weak mysql --protocol=socket -uroot -p"$ROAGUARD_HARNESS_ROOT_PASSWORD" \
+  -e "CHANGE REPLICATION SOURCE TO SOURCE_HOST='127.0.0.1', SOURCE_PORT=1, SOURCE_SSL=0, SOURCE_CONNECT_RETRY=1; START REPLICA;"
+sleep 1
 
 echo "Building roaguard..."
 (
@@ -61,7 +98,6 @@ run_scan() {
   local name="$1"
   local targets="$2"
   local want_code="$3"
-  local want_status="$4"
   local report="$TMP_DIR/${name}.json"
   local db="$TMP_DIR/${name}.db"
   local stdout="$TMP_DIR/${name}.out"
@@ -82,32 +118,25 @@ run_scan() {
     echo "FAIL: $name scan exited $code, want $want_code" >&2
     cat "$stdout" >&2 || true
     cat "$stderr" >&2 || true
-    return 1
-  fi
-  if ! "$PYTHON_BIN" - "$report" "$want_status" <<'PY'
+    if [ -f "$report" ]; then
+      "$PYTHON_BIN" - "$report" >&2 <<'PY' || true
 import json
 import sys
-
-report_path, want = sys.argv[1], sys.argv[2]
-with open(report_path, "r", encoding="utf-8") as handle:
+with open(sys.argv[1], "r", encoding="utf-8") as handle:
     report = json.load(handle)
-expected = {"RG-MY-TLS-001": want, "RG-MY-NET-002": want}
-got = {finding["check_id"]: finding["status"] for finding in report.get("findings", [])}
-if got != expected:
-    raise SystemExit(f"unexpected findings for {report_path}: {got!r}, want {expected!r}")
-if len(report.get("targets", [])) != 1:
-    raise SystemExit(f"expected one target in {report_path}")
+for finding in report.get("findings", []):
+    if finding.get("status") not in {"PASS", "MANUAL"}:
+        print(finding.get("target"), finding.get("check_id"), finding.get("status"), finding.get("reason"), finding.get("redacted_evidence"))
 PY
-  then
-    echo "FAIL: $name report check failed" >&2
-    cat "$stdout" >&2 || true
-    cat "$stderr" >&2 || true
-    exit 1
+    fi
+    return 1
   fi
-  echo "PASS: $name scan exited $want_code with both starter checks $want_status"
 }
 
-run_scan mysql-hardened targets-hardened.yaml 0 PASS
-run_scan mysql-weak targets-weak.yaml 1 FAIL
+run_scan hardened targets-hardened.yaml 0
+run_scan weak targets-weak.yaml 1
 
-echo "MySQL hardened-vs-weak harness passed."
+echo "Validating harness report outcomes..."
+"$PYTHON_BIN" "$HARNESS_DIR/verify.py" "$TMP_DIR/hardened.json" "$TMP_DIR/weak.json"
+
+echo "MySQL/Percona/PXC hardened-vs-weak harness passed."

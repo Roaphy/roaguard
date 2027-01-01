@@ -4,4 +4,9 @@ allowed_cidrs:
 allowed_ports:
   - 13306
   - 13307
+  - 13308
+  - 13309
+  - 13310
+  - 13311
+  - 13312
 allow_loopback: true

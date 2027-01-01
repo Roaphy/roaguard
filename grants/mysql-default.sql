@@ -50,6 +50,8 @@ GRANT SELECT ON mysql.db            TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON mysql.component     TO 'roaguard_scan'@'<SCANNER_HOST>';
 GRANT SELECT ON performance_schema.replication_connection_configuration
   TO 'roaguard_scan'@'<SCANNER_HOST>';
+GRANT SELECT ON performance_schema.keyring_component_status
+  TO 'roaguard_scan'@'<SCANNER_HOST>';
 
 -- SHOW VARIABLES, SHOW STATUS, and information_schema.PLUGINS require no
 -- additional privilege.

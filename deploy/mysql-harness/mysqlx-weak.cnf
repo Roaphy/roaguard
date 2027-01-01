@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0
+[mysqld]
+mysqlx=ON
+mysqlx_bind_address=*

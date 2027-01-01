@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: Apache-2.0
+[mysqld]
+ssl_ca=/harness-tls-src/ca.pem
+ssl_cert=/harness-tls-src/server.crt
+ssl_key=/harness-tls-src/server.key
+pxc_encrypt_cluster_traffic=ON
+pxc_strict_mode=ENFORCING
+wsrep_provider_options="socket.ssl=yes"

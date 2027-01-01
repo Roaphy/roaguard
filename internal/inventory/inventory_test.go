@@ -233,8 +233,13 @@ func TestHarnessInventoryFilesParse(t *testing.T) {
 		if err != nil {
 			t.Fatalf("harness %s: %v", name, err)
 		}
-		if len(targets) != 1 || targets[0].Engine != "mysql" {
-			t.Fatalf("harness %s targets = %+v", name, targets)
+		if len(targets) != 6 {
+			t.Fatalf("harness %s targets = %d, want 6", name, len(targets))
+		}
+		for _, target := range targets {
+			if target.Engine != "mysql" || (target.Mode != core.ModeDefault && target.Mode != core.ModeFull) {
+				t.Fatalf("harness %s target = %+v", name, target)
+			}
 		}
 	}
 	pgBase := filepath.Join("..", "..", "deploy", "postgresql-harness")

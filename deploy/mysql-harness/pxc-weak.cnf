@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0
+[mysqld]
+pxc_encrypt_cluster_traffic=OFF
+pxc_strict_mode=PERMISSIVE
+wsrep_provider_options="socket.ssl=no"

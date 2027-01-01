@@ -15,6 +15,7 @@ var allowedTableSelects = map[string]bool{
 	"mysql.db":            true,
 	"mysql.component":     true,
 	"performance_schema.replication_connection_configuration": true,
+	"performance_schema.keyring_component_status":             true,
 }
 
 // checkGrants validates SHOW GRANTS output against the documented scanner

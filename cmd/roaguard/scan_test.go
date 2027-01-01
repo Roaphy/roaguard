@@ -14,6 +14,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/Roaphy/roaguard/internal/checks"
 	"github.com/Roaphy/roaguard/internal/collector"
 	"github.com/Roaphy/roaguard/internal/core"
 	"github.com/Roaphy/roaguard/internal/netguard"
@@ -73,11 +74,65 @@ func scanArgs(f cliFixture, extra ...string) []string {
 	return append(args, extra...)
 }
 
+func mysqlCLIPassRows() map[string][]map[string]any {
+	value := func(col, val string) []map[string]any {
+		return []map[string]any{{"Variable_name": col, "Value": val}}
+	}
+	scalar := func(col string, val any) []map[string]any {
+		return []map[string]any{{col: val}}
+	}
+	return map[string][]map[string]any{
+		"RG-MY-AUTH-002": {},
+		"RG-MY-AUTH-003": scalar("skip_grant_tables", "OFF"),
+		"RG-MY-AUTH-004": {},
+		"RG-MY-AUTH-005": value("authentication_policy", "caching_sha2_password,,"),
+		"RG-MY-AUTH-007": {},
+		"RG-MY-AUTH-008": {},
+		"RG-MY-ACCT-001": {},
+		"RG-MY-ACCT-002": scalar("wildcard_accounts", ""),
+		"RG-MY-ACCT-003": {},
+		"RG-MY-PRIV-001": scalar("privileged_accounts", "root@localhost"),
+		"RG-MY-PRIV-002": scalar("privileged_accounts", "root@localhost"),
+		"RG-MY-PRIV-003": scalar("privileged_accounts", "root@localhost"),
+		"RG-MY-PRIV-004": scalar("privileged_accounts", "root@localhost"),
+		"RG-MY-PRIV-005": {},
+		"RG-MY-PRIV-006": value("local_infile", "OFF"),
+		"RG-MY-PRIV-007": value("secure_file_priv", "/var/lib/mysql-files"),
+		"RG-MY-NET-001":  value("bind_address", "127.0.0.1"),
+		"RG-MY-NET-003":  {},
+		"RG-MY-TLS-002":  value("tls_version", "TLSv1.2,TLSv1.3"),
+		"RG-MY-TLS-003":  {},
+		"RG-MY-TLS-004":  scalar("days_until_expiry", int64(365)),
+		"RG-MY-TLS-005":  {},
+		"RG-MY-TLS-006":  value("Ssl_cipher", "TLS_AES_256_GCM_SHA384"),
+		"RG-MY-ENC-001":  value("default_table_encryption", "ON"),
+		"RG-MY-ENC-002":  scalar("keyring_status", "Active"),
+		"RG-MY-ENC-003":  {},
+		"RG-MY-ENC-004":  {},
+		"RG-MY-AUD-002":  value("general_log", "OFF"),
+		"RG-MY-AUD-003":  value("log_raw", "OFF"),
+		"RG-MY-AUD-004":  value("log_error_verbosity", "2"),
+		"RG-MY-REPL-001": {},
+		"RG-MY-REPL-002": scalar("violating_replication_accounts", "root@localhost"),
+		"RG-MY-REPL-003": scalar("replica_read_only_state", "ok"),
+		"RG-MY-BKP-001":  value("log_bin", "ON"),
+	}
+}
+
 func newFakeMySQL(t *testing.T, secureTransport, skipNameResolve string) *collector.FakeCollector {
 	t.Helper()
-	col := collector.NewFakeCollector("mysql")
-	col.Sessions["my-target"] = &collector.FakeSession{
+	reg, err := checks.LoadBuiltin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess := &collector.FakeSession{
 		Info: collector.Fingerprint{Engine: "mysql", Flavor: "mysql", Version: "8.4.13", TLSVerified: true},
+		Caps: collector.Capabilities{
+			"mysql.user": true, "mysql.global_grants": true, "mysql.db": true, "mysql.component": true,
+			"roaguard_meta.v_accounts": true, "roaguard_meta.v_global_grants": true,
+			"roaguard_meta.v_schema_grants": true, "roaguard_meta.v_components": true,
+			"performance_schema.replication_connection_configuration": true,
+		},
 		BySQL: map[string]collector.FactResult{
 			"SHOW VARIABLES LIKE 'require_secure_transport'": {
 				Rows: []map[string]any{{"Variable_name": "require_secure_transport", "Value": secureTransport}},
@@ -86,7 +141,24 @@ func newFakeMySQL(t *testing.T, secureTransport, skipNameResolve string) *collec
 				Rows: []map[string]any{{"Variable_name": "skip_name_resolve", "Value": skipNameResolve}},
 			},
 		},
+		ByStmtID: make(map[string]collector.FactResult),
 	}
+	rowsByCheck := mysqlCLIPassRows()
+	for _, chk := range reg.Checks() {
+		if chk.Engine != "mysql" || chk.Query == nil {
+			continue
+		}
+		rows, ok := rowsByCheck[chk.ID]
+		if !ok {
+			continue
+		}
+		fact := collector.FactResult{Columns: append([]string(nil), chk.Query.Projection...), Rows: rows}
+		for _, stmt := range chk.Query.Statements {
+			sess.ByStmtID[chk.ID+":"+stmt.ID] = fact
+		}
+	}
+	col := collector.NewFakeCollector("mysql")
+	col.Sessions["my-target"] = sess
 	return col
 }
 
@@ -128,7 +200,7 @@ func TestScanPassPersistsAndWritesReport(t *testing.T) {
 	if err = json.Unmarshal(data, &result); err != nil {
 		t.Fatal(err)
 	}
-	if result.ScanID != "scan-cli-test" || len(result.Targets) != 1 || len(result.Findings) != 2 {
+	if result.ScanID != "scan-cli-test" || len(result.Targets) != 1 || len(result.Findings) != 51 {
 		t.Fatalf("unexpected report envelope: %+v", result)
 	}
 	if result.ScanDigestSHA256 == "" {
@@ -138,8 +210,8 @@ func TestScanPassPersistsAndWritesReport(t *testing.T) {
 		t.Fatalf("unexpected TLS flags: target=%+v disabled=%t", result.Targets[0], result.TLSVerificationDisabled)
 	}
 	for _, finding := range result.Findings {
-		if finding.Status != core.StatusPass {
-			t.Fatalf("finding %s status = %q, want PASS", finding.CheckID, finding.Status)
+		if finding.Status != core.StatusPass && finding.Status != core.StatusManual && finding.Status != core.StatusSkipped {
+			t.Fatalf("finding %s status = %q, want PASS/MANUAL/SKIPPED", finding.CheckID, finding.Status)
 		}
 	}
 
@@ -160,8 +232,8 @@ func TestScanPassPersistsAndWritesReport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(storedFindings) != 2 {
-		t.Fatalf("stored findings = %d, want 2", len(storedFindings))
+	if len(storedFindings) != 51 {
+		t.Fatalf("stored findings = %d, want 51", len(storedFindings))
 	}
 	targets, err := st.ListTargets(ctx)
 	if err != nil {
