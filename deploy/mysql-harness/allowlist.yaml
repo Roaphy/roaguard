@@ -9,4 +9,5 @@ allowed_ports:
   - 13310
   - 13311
   - 13312
+  - 13313
 allow_loopback: true

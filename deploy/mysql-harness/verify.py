@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import sys
 
@@ -19,6 +20,13 @@ HARNESS_TARGETS = [
     "percona-weak-full",
     "pxc-weak",
     "pxc-weak-full",
+]
+
+MYSQL80_TARGETS = [
+    "mysql80-hardened",
+    "mysql80-hardened-full",
+    "mysql80-weak",
+    "mysql80-weak-full",
 ]
 
 CONFIG_CHECKS = {
@@ -64,8 +72,28 @@ LIVE_BOTH_REQUIRED_EXCEPTIONS = {
     "RG-MY-TLS-006",   # scanner always negotiates TLS before checks run
 }
 
+# The MySQL 8.0 nightly run has only MySQL-flavor 8.0 targets. AUTH-006 is
+# live PASS/FAIL here; 8.4-only and other-flavor checks are skipped or PASS-only.
+MYSQL80_LIVE_BOTH_EXCEPTIONS = {
+    "RG-MY-AUTH-003",
+    "RG-MY-AUTH-007",  # 8.4-only check; skipped on 8.0
+    "RG-MY-TLS-003",
+    "RG-MY-TLS-006",
+    "RG-MY-AUD-001",   # Community MySQL has no audit component
+    "RG-MY-PXC-001",
+    "RG-MY-PXC-002",
+    "RG-MY-PXC-003",
+    "RG-MY-BKP-001",   # 8.0 weak has log_bin ON; percona-weak covers FAIL
+}
+
+
+def is_mysql80(target: str) -> bool:
+    return target.startswith("mysql80-")
+
 
 def flavor_of(target: str) -> str:
+    if is_mysql80(target):
+        return "mysql"
     return target.split("-", 1)[0]
 
 
@@ -83,6 +111,10 @@ def expected_statuses(target: str, check_id: str) -> set[str]:
     full = is_full(target)
 
     if check_id == "RG-MY-AUTH-006":
+        if is_mysql80(target):
+            return {"FAIL"} if weak else {"PASS"}
+        return {"SKIPPED"}
+    if check_id == "RG-MY-AUTH-007" and is_mysql80(target):
         return {"SKIPPED"}
     if check_id == "RG-MY-AUD-001" and flavor == "mysql":
         return {"SKIPPED"}
@@ -91,7 +123,7 @@ def expected_statuses(target: str, check_id: str) -> set[str]:
     if check_id in {"RG-MY-PXC-004", "RG-MY-BKP-002", "RG-MY-HOST-001", "RG-MY-HOST-002", "RG-MY-HOST-003", "RG-MY-HOST-004"}:
         return {"MANUAL"}
     if check_id == "RG-MY-LIFE-001":
-        return {"PASS"}
+        return {"FAIL"} if is_mysql80(target) else {"PASS"}
     if check_id == "RG-MY-LIFE-002":
         return {"PASS"} if flavor == "mysql" else {"MANUAL"}
     if check_id == "RG-MY-LIFE-003":
@@ -130,20 +162,24 @@ def load_report(path: str):
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
-        raise SystemExit("usage: verify.py <hardened-report.json> <weak-report.json>")
-    reports = [load_report(sys.argv[1]), load_report(sys.argv[2])]
+    parser = argparse.ArgumentParser(description="Validate MySQL harness reports")
+    parser.add_argument("--mysql80", action="store_true", help="also expect the MySQL 8.0 nightly targets")
+    parser.add_argument("hardened")
+    parser.add_argument("weak")
+    args = parser.parse_args()
+    targets = MYSQL80_TARGETS if args.mysql80 else HARNESS_TARGETS
+    reports = [load_report(args.hardened), load_report(args.weak)]
     findings_by_target: dict[str, list[dict]] = {}
     for report in reports:
         for finding in report.get("findings", []):
             findings_by_target.setdefault(finding["target"], []).append(finding)
 
-    if sorted(findings_by_target) != sorted(HARNESS_TARGETS):
+    if sorted(findings_by_target) != sorted(targets):
         raise SystemExit(f"harness targets mismatch: {sorted(findings_by_target)!r}")
 
     observed: dict[str, set[str]] = {}
     errors: list[str] = []
-    for target in HARNESS_TARGETS:
+    for target in targets:
         findings = {f["check_id"]: f for f in findings_by_target[target]}
         if set(findings) != ALL_CHECKS:
             missing = sorted(ALL_CHECKS - set(findings))
@@ -169,7 +205,8 @@ def main() -> int:
                 elif status == "FAIL" and not any("weak_empty" in str(row.get("account", "")) for row in evidence):
                     errors.append(f"{target}/RG-MY-AUTH-001: FAIL evidence missing weak_empty account: {evidence!r}")
 
-    for check_id in sorted(CONFIG_CHECKS - LIVE_BOTH_REQUIRED_EXCEPTIONS):
+    exceptions = MYSQL80_LIVE_BOTH_EXCEPTIONS if args.mysql80 else LIVE_BOTH_REQUIRED_EXCEPTIONS
+    for check_id in sorted(CONFIG_CHECKS - exceptions):
         statuses = observed.get(check_id, set())
         if "PASS" not in statuses or "FAIL" not in statuses:
             errors.append(f"{check_id}: live harness did not observe both PASS and FAIL (observed={sorted(statuses)})")
@@ -178,7 +215,7 @@ def main() -> int:
         for err in errors:
             print(f"FAIL: {err}", file=sys.stderr)
         return 1
-    print(f"Verified {len(HARNESS_TARGETS)} targets across {len(ALL_CHECKS)} checks; live PASS/FAIL coverage is complete.")
+    print(f"Verified {len(targets)} targets across {len(ALL_CHECKS)} checks; live PASS/FAIL coverage is complete.")
     return 0
 
 

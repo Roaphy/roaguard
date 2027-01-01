@@ -6,7 +6,6 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -24,7 +23,7 @@ import (
 	"github.com/Roaphy/roaguard/internal/inventory"
 	"github.com/Roaphy/roaguard/internal/lifecycle"
 	"github.com/Roaphy/roaguard/internal/netguard"
-	"github.com/Roaphy/roaguard/internal/report/jsonreport"
+	"github.com/Roaphy/roaguard/internal/report/reportutil"
 	"github.com/Roaphy/roaguard/internal/rules"
 	"github.com/Roaphy/roaguard/internal/secrets"
 	"github.com/Roaphy/roaguard/internal/store"
@@ -44,6 +43,7 @@ type scanOptions struct {
 	Targets            string
 	DBPath             string
 	ReportPath         string
+	Format             string
 	ChecksPath         string
 	AllowCustomChecks  bool
 	SecretsDir         string
@@ -88,7 +88,8 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 	fs.StringVar(&opts.Allowlist, "allowlist", "", "admin-owned allowlist YAML/JSON file (required)")
 	fs.StringVar(&opts.Targets, "targets", "", "target inventory YAML/JSON file (required)")
 	fs.StringVar(&opts.DBPath, "db", "", "SQLite database path for persistence (required)")
-	fs.StringVar(&opts.ReportPath, "report", "", "write JSON report to this file (0600); omit or '-' for stdout")
+	fs.StringVar(&opts.ReportPath, "report", "", "write report to this file (0600); omit or '-' for stdout")
+	fs.StringVar(&opts.Format, "format", "json", "report format: json, html, or sarif")
 	fs.StringVar(&opts.ChecksPath, "checks", "", "external custom checks YAML file (requires --allow-custom-checks)")
 	fs.BoolVar(&opts.AllowCustomChecks, "allow-custom-checks", false, "explicitly allow loading external check YAML")
 	fs.StringVar(&opts.SecretsDir, "secrets-dir", "", "root directory for password_file secret references")
@@ -104,6 +105,7 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 		_, _ = fmt.Fprintf(stderr, "roaguard scan: unexpected arguments: %s\n", strings.Join(fs.Args(), " "))
 		return exitUsage
 	}
+	opts.Format = strings.ToLower(strings.TrimSpace(opts.Format))
 	if err := validateScanOptions(opts); err != nil {
 		_, _ = fmt.Fprintf(stderr, "roaguard scan: %v\n", err)
 		return exitUsage
@@ -223,16 +225,9 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 		return exitUsage
 	}
 
-	reportData, err := jsonreport.Marshal(result)
+	reportData, reportDigest, err := renderReport(opts.Format, result)
 	if err != nil {
 		_, _ = fmt.Fprintf(stderr, "roaguard scan: render report: %v\n", err)
-		return exitUsage
-	}
-	var digestEnvelope struct {
-		ScanDigestSHA256 string `json:"scan_digest_sha256"`
-	}
-	if err := json.Unmarshal(reportData, &digestEnvelope); err != nil || digestEnvelope.ScanDigestSHA256 == "" {
-		_, _ = fmt.Fprintln(stderr, "roaguard scan: report digest is missing")
 		return exitUsage
 	}
 
@@ -243,16 +238,16 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 			return exitUsage
 		}
 	} else {
-		if err := jsonreport.WriteFile(opts.ReportPath, result); err != nil {
+		if err := reportutil.WriteFileAtomic(opts.ReportPath, reportData); err != nil {
 			_, _ = fmt.Fprintf(stderr, "roaguard scan: write report: %v\n", err)
 			return exitUsage
 		}
 		if err := st.SaveReportMeta(ctx, store.ReportRecord{
-			ReportID:  scanID + "-json",
+			ReportID:  scanID + "-" + opts.Format,
 			ScanID:    scanID,
-			Format:    "json",
+			Format:    opts.Format,
 			Path:      opts.ReportPath,
-			Digest:    digestEnvelope.ScanDigestSHA256,
+			Digest:    reportDigest,
 			CreatedAt: result.FinishedAt,
 		}); err != nil {
 			_, _ = fmt.Fprintf(stderr, "roaguard scan: persist report metadata: %v\n", err)
@@ -286,6 +281,9 @@ func validateScanOptions(opts scanOptions) error {
 	}
 	if opts.ChecksPath != "" && !opts.AllowCustomChecks {
 		return checks.ErrCustomChecksDisabled
+	}
+	if opts.Format != "json" && opts.Format != "html" && opts.Format != "sarif" {
+		return fmt.Errorf("unsupported --format %q (want json, html, or sarif)", opts.Format)
 	}
 	return nil
 }
@@ -336,7 +334,8 @@ func printScanUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "  --allowlist FILE          Admin-owned allowlist YAML/JSON (required)")
 	_, _ = fmt.Fprintln(w, "  --targets FILE            Target inventory YAML/JSON (required)")
 	_, _ = fmt.Fprintln(w, "  --db FILE                 SQLite database path (required)")
-	_, _ = fmt.Fprintln(w, "  --report FILE             Write JSON report to FILE (0600); omit or '-' for stdout")
+	_, _ = fmt.Fprintln(w, "  --report FILE             Write report to FILE (0600); omit or '-' for stdout")
+	_, _ = fmt.Fprintln(w, "  --format FORMAT           Report format: json (default), html, or sarif")
 	_, _ = fmt.Fprintln(w, "  --checks FILE             External check YAML file (needs --allow-custom-checks)")
 	_, _ = fmt.Fprintln(w, "  --allow-custom-checks     Allow loading external check YAML")
 	_, _ = fmt.Fprintln(w, "  --secrets-dir DIR         Root directory for password_file references")

@@ -37,7 +37,7 @@ sed \
   | root_sql
 
 case "$HARNESS_PROFILE" in
-  mysql-hardened|percona-hardened|pxc-hardened)
+  mysql-hardened|percona-hardened|pxc-hardened|mysql80-hardened)
     root_sql -e "INSTALL COMPONENT 'file://component_validate_password';"
     root_sql -e "SET PERSIST validate_password.policy = 'MEDIUM'; SET PERSIST validate_password.length = 12;"
     if [ -f /usr/lib64/mysql/plugin/component_audit_log_filter.so ]; then
@@ -76,8 +76,13 @@ SQL
       root_sql -e "REVOKE SELECT ON performance_schema.* FROM 'monitor'@'localhost';"
     fi
     ;;
-  mysql-weak|percona-weak|pxc-weak)
-    root_sql <<'SQL'
+  mysql-weak|percona-weak|pxc-weak|mysql80-weak)
+    DEFINER_PRIV=SET_ANY_DEFINER
+    if [ "$HARNESS_PROFILE" = "mysql80-weak" ]; then
+      # MySQL 8.0 uses SET_USER_ID; 8.4 replaced it with SET_ANY_DEFINER.
+      DEFINER_PRIV=SET_USER_ID
+    fi
+    root_sql <<SQL
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY 'WeakRoot1';
 GRANT ALL ON *.* TO 'root'@'%' WITH GRANT OPTION;
 CREATE USER IF NOT EXISTS 'weak_native'@'%' IDENTIFIED WITH mysql_native_password BY 'WeakNative1';
@@ -91,7 +96,7 @@ GRANT FILE ON *.* TO 'weak_file'@'%';
 CREATE USER IF NOT EXISTS 'weak_admin'@'%' IDENTIFIED BY 'WeakAdmin1';
 GRANT PROCESS, RELOAD, CREATE USER, SHUTDOWN ON *.* TO 'weak_admin'@'%' WITH GRANT OPTION;
 CREATE USER IF NOT EXISTS 'weak_definer'@'%' IDENTIFIED BY 'WeakDefiner1';
-GRANT SET_ANY_DEFINER ON *.* TO 'weak_definer'@'%';
+GRANT ${DEFINER_PRIV} ON *.* TO 'weak_definer'@'%';
 CREATE USER IF NOT EXISTS 'weak_sys'@'%' IDENTIFIED BY 'WeakSys1';
 GRANT SELECT ON mysql.* TO 'weak_sys'@'%';
 GRANT SELECT ON test.* TO 'weak_sys'@'%';
