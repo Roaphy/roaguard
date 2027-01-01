@@ -84,7 +84,8 @@ warning = data.get("read_write_credential_warning", "")
 def expect(check, want):
     got = statuses.get(check, "MISSING")
     if got != want:
-        print(f"FAIL: {check} = {got}, want {want} ({path})")
+        detail = next((f for f in data["findings"] if f["check_id"] == check), {})
+        print(f"FAIL: {check} = {got}, want {want} ({path}) detail={detail}")
         sys.exit(1)
     print(f"ok: {check} = {got}")
 
@@ -126,7 +127,7 @@ write_targets "$TMP_DIR/targets-weak-default.yaml" default stats ROAGUARD_PROXYS
 write_targets "$TMP_DIR/targets-weak-full.yaml" full roaguard_admin ROAGUARD_PROXYSQL_ADMIN_PASSWORD
 
 echo "test-proxysql-harness: starting ProxySQL weak profile"
-docker compose -f "$COMPOSE_FILE" up -d --wait proxysql-weak
+docker compose -f "$COMPOSE_FILE" up -d --wait proxysql-weak || { docker compose -f "$COMPOSE_FILE" logs --no-color proxysql-weak || true; exit 1; }
 run_scan "$TMP_DIR/targets-weak-default.yaml" "$TMP_DIR/weak-default.json"
 verify_report "$TMP_DIR/weak-default.json" weak-default
 
@@ -149,7 +150,7 @@ write_targets "$TMP_DIR/targets-hardened-default.yaml" default roaguard_stats RO
 write_targets "$TMP_DIR/targets-hardened-full.yaml" full roaguard_admin ROAGUARD_PROXYSQL_ADMIN_PASSWORD
 
 echo "test-proxysql-harness: starting ProxySQL hardened profile"
-docker compose -f "$COMPOSE_FILE" up -d --wait proxysql-hardened
+docker compose -f "$COMPOSE_FILE" up -d --wait proxysql-hardened || { docker compose -f "$COMPOSE_FILE" logs --no-color proxysql-hardened || true; exit 1; }
 run_scan "$TMP_DIR/targets-hardened-default.yaml" "$TMP_DIR/hardened-default.json"
 verify_report "$TMP_DIR/hardened-default.json" hardened-default
 

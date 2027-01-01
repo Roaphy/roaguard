@@ -144,9 +144,18 @@ func (c *Collector) Connect(ctx context.Context, target collector.TargetSpec) (c
 }
 
 func (c *Collector) driverConfig(target collector.TargetSpec, port int, creds secrets.Credentials) (*mysqldriver.Config, error) {
-	tlsCfg, err := buildTLSConfig(target)
-	if err != nil {
-		return nil, err
+	// ProxySQL's admin listener (6032) is plaintext MySQL protocol: it does
+	// not offer a TLS upgrade like a database server. Only request TLS when
+	// the target explicitly configured certificate material; otherwise the
+	// driver stays on plaintext (the admin interface is expected to be
+	// loopback/firewalled per the network checks).
+	var tlsCfg *tls.Config
+	if target.TLS.CAFile != "" || target.TLS.ClientCertFile != "" || target.TLS.ClientKeyFile != "" {
+		var err error
+		tlsCfg, err = buildTLSConfig(target)
+		if err != nil {
+			return nil, err
+		}
 	}
 	dialer := netguard.NewDialer(c.Allowlist)
 	dialer.DialTimeout = c.dialTimeout()

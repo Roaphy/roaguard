@@ -13,6 +13,3 @@ secure_file_priv = /var/lib/mysql-files
 general_log = OFF
 innodb_encrypt_tables = ON
 aria_encrypt_tables = ON
-plugin_load_add = file_key_management
-file_key_management_filename = /harness-tls/keyfile.enc
-file_key_management_filekey = harness-master-key
