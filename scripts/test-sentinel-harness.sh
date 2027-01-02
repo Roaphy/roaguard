@@ -25,7 +25,10 @@ command -v "$PYTHON_BIN" >/dev/null 2>&1 || { echo "test-sentinel-harness: pytho
 TMP_DIR="$(mktemp -d)"
 cleanup() {
   docker compose -f "$COMPOSE_FILE" down -v >/dev/null 2>&1 || true
-  rm -rf "$TMP_DIR"
+  # Sentinel rewrites sentinel.conf as the container user; a plain rm can
+  # fail on those files, and leftover runner temp files are harmless.
+  chmod -R u+rwX "$TMP_DIR" >/dev/null 2>&1 || true
+  rm -rf "$TMP_DIR" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
 
