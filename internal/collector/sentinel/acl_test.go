@@ -210,6 +210,19 @@ func TestFetchRejectsWildcardAndWriteStatements(t *testing.T) {
 	}
 }
 
+func TestFlattenPairsRESP3MapShape(t *testing.T) {
+	// RESP3 (go-redis Protocol 3) decodes SENTINEL replies as maps rather
+	// than flat pair arrays; both shapes must project identically.
+	m, ok := flattenPairs(map[interface{}]interface{}{"name": "mymaster", "auth-pass": "x", "port": int64(6391)})
+	if !ok {
+		t.Fatal("RESP3 map shape rejected")
+	}
+	row := projectMaster(m)
+	if row["name"] != "mymaster" || row["auth_pass_set"] != "true" || row["port"] != "6391" {
+		t.Fatalf("RESP3 master projection wrong: %v", row)
+	}
+}
+
 type errEOF struct{}
 
 func (errEOF) Error() string { return "ping: EOF" }

@@ -311,24 +311,35 @@ func (s *session) fetchConfigGet(ctx context.Context, pattern string, allowed ma
 	return collector.FactResult{Columns: []string{"Variable_name", "Value"}, Rows: rows}
 }
 
-// sentinelConfigGet runs SENTINEL CONFIG GET <param> and decodes the flat
-// [name, value] reply pairs into a map.
+// sentinelConfigGet runs SENTINEL CONFIG GET <param> and decodes the reply
+// into a map. RESP2 replies are flat [name, value] pair arrays; RESP3
+// replies decode (via go-redis) as map[interface{}]interface{}. Both
+// shapes are accepted.
 func (s *session) sentinelConfigGet(ctx context.Context, param string) (map[string]string, error) {
 	raw, err := s.client.Do(ctx, "SENTINEL", "CONFIG", "GET", param).Result()
 	if err != nil {
 		return nil, err
 	}
-	flat, ok := raw.([]interface{})
-	if !ok {
-		return nil, fmt.Errorf("unexpected SENTINEL CONFIG GET reply type %T", raw)
-	}
 	out := make(map[string]string)
-	for i := 0; i+1 < len(flat); i += 2 {
-		k, kok := flat[i].(string)
-		v, vok := flat[i+1].(string)
-		if kok && vok {
-			out[k] = v
+	switch t := raw.(type) {
+	case []interface{}:
+		for i := 0; i+1 < len(t); i += 2 {
+			k, kok := t[i].(string)
+			v, vok := t[i+1].(string)
+			if kok && vok {
+				out[k] = v
+			}
 		}
+	case map[interface{}]interface{}:
+		for k, v := range t {
+			ks, kok := k.(string)
+			vs, vok := v.(string)
+			if kok && vok {
+				out[ks] = vs
+			}
+		}
+	default:
+		return nil, fmt.Errorf("unexpected SENTINEL CONFIG GET reply type %T", raw)
 	}
 	return out, nil
 }
@@ -364,6 +375,16 @@ func (s *session) fetchMasters(ctx context.Context) collector.FactResult {
 }
 
 func flattenPairs(v interface{}) (map[string]interface{}, bool) {
+	// RESP3 map shape: keys are already field names.
+	if m, ok := v.(map[interface{}]interface{}); ok {
+		out := make(map[string]interface{}, len(m))
+		for k, val := range m {
+			if ks, ok := k.(string); ok {
+				out[ks] = val
+			}
+		}
+		return out, true
+	}
 	flat, ok := v.([]interface{})
 	if !ok {
 		return nil, false
