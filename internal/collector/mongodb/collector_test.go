@@ -37,6 +37,28 @@ func TestEngineGuard(t *testing.T) {
 	}
 }
 
+func TestEffectivePrivilegeViolation(t *testing.T) {
+	clean := []bson.M{
+		{"resource": bson.M{"cluster": true}, "actions": bson.A{"getParameter", "serverStatus", "viewUser"}},
+		{"resource": bson.M{"db": "*", "collection": "*"}, "actions": bson.A{"viewUser"}},
+	}
+	if got := effectivePrivilegeViolation(clean); got != "" {
+		t.Fatalf("clean privileges flagged: %q", got)
+	}
+	// Inherited read access (e.g. via readAnyDatabase or root) always
+	// surfaces as the find action on some resource.
+	inherited := []bson.M{
+		{"resource": bson.M{"db": "app", "collection": ""}, "actions": bson.A{"find", "insert"}},
+	}
+	if got := effectivePrivilegeViolation(inherited); got != "find" {
+		t.Fatalf("inherited find not detected: %q", got)
+	}
+	wildcard := []bson.M{{"resource": bson.M{"cluster": true}, "actions": bson.A{"*"}}}
+	if got := effectivePrivilegeViolation(wildcard); got != "*" {
+		t.Fatalf("wildcard action not detected: %q", got)
+	}
+}
+
 func TestProjectUsersStripsCredentials(t *testing.T) {
 	res := bson.M{"users": []any{
 		bson.M{

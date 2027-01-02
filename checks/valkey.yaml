@@ -14,6 +14,11 @@
   query:
     type: sql
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
     - id: check
       mode: any
       requires:
@@ -49,6 +54,11 @@
   query:
     type: sql
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
     - id: check
       mode: any
       requires:
@@ -84,9 +94,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","protected-mode"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","protected-mode"]'
     projection:
     - Variable_name
@@ -116,9 +132,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","bind"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","bind"]'
     projection:
     - Variable_name
@@ -153,9 +175,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-port"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","tls-port"]'
     projection:
     - Variable_name
@@ -185,9 +213,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","port"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","port"]'
     projection:
     - Variable_name
@@ -217,9 +251,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-auth-clients"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","tls-auth-clients"]'
     projection:
     - Variable_name
@@ -253,9 +293,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-protocols"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","tls-protocols"]'
     projection:
     - Variable_name
@@ -289,9 +335,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-protected-configs"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","enable-protected-configs"]'
     projection:
     - Variable_name
@@ -321,9 +373,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-debug-command"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","enable-debug-command"]'
     projection:
     - Variable_name
@@ -353,9 +411,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-module-command"]'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - redis.config_get
       sql: '["CONFIG","GET","enable-module-command"]'
     projection:
     - Variable_name

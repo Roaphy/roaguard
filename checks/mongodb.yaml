@@ -14,9 +14,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"authorization"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"authorization"}'
     projection:
     - Variable_name
@@ -46,9 +52,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"enableLocalhostAuthBypass"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"enableLocalhostAuthBypass"}'
     projection:
     - Variable_name
@@ -78,9 +90,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_parameter
+      sql: '{"getParameter":1,"authenticationMechanisms":1,"$select":"authenticationMechanisms"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_parameter
       sql: '{"getParameter":1,"authenticationMechanisms":1,"$select":"authenticationMechanisms"}'
     projection:
     - Variable_name
@@ -110,6 +128,11 @@
   query:
     type: sql
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.users_info
+      sql: '{"usersInfo":{"forAllDBs":true},"showCredentials":false,"showCustomData":false}'
     - id: check
       mode: any
       requires:
@@ -148,9 +171,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"tls_mode"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"tls_mode"}'
     projection:
     - Variable_name
@@ -180,9 +209,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"bind_ip"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"bind_ip"}'
     projection:
     - Variable_name
@@ -217,9 +252,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"javascript_enabled"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"javascript_enabled"}'
     projection:
     - Variable_name
@@ -249,9 +290,15 @@
   query:
     type: variable
     statements:
+    - id: full
+      mode: full
+      requires:
+      - mongodb.get_cmdline_opts
+      sql: '{"getCmdLineOpts":1,"$select":"transitionToAuth"}'
     - id: var
       mode: any
-      requires: []
+      requires:
+      - mongodb.get_cmdline_opts
       sql: '{"getCmdLineOpts":1,"$select":"transitionToAuth"}'
     projection:
     - Variable_name

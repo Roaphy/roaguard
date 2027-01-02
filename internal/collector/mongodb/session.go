@@ -134,9 +134,71 @@ var overprivilegedRoles = map[string]bool{
 	"clusterAdmin": true, "dbAdminAnyDatabase": true, "backup": true, "restore": true,
 }
 
-// SelfCheck verifies the scanner's own roles (via usersInfo for the scanner
-// user, credentials suppressed) contain no over-privileged built-in role.
+// dangerousPrivilegeActions are effective actions the scanner account must
+// never hold on any resource (data access or administration). Inherited
+// privileges count: connectionStatus with showPrivileges:true reports the
+// effective set, so a custom role inheriting root/readWriteAnyDatabase is
+// caught here even though its direct role name looks innocuous.
+var dangerousPrivilegeActions = map[string]bool{
+	"*": true, "find": true,
+	"insert": true, "update": true, "remove": true,
+	"createCollection": true, "dropCollection": true,
+	"createIndex": true, "dropIndex": true, "renameCollectionOneStep": true,
+	"applyOps": true, "collMod": true, "convertToCapped": true, "empty": true,
+	"createUser": true, "updateUser": true, "dropUser": true,
+	"grantRole": true, "revokeRole": true, "createRole": true, "dropRole": true,
+	"shutdown": true,
+}
+
+// effectivePrivilegeViolation returns the first dangerous action found in a
+// connectionStatus privileges array, or "" if none.
+func effectivePrivilegeViolation(privs []bson.M) string {
+	for _, p := range privs {
+		for _, action := range stringList(p["actions"]) {
+			if dangerousPrivilegeActions[action] {
+				return action
+			}
+		}
+	}
+	return ""
+}
+
+// authorizationDisabled reports whether getCmdLineOpts shows authorization
+// disabled. On such servers SelfCheck must not abort: RG-MO-AUTH-001 is
+// responsible for FAIL-ing the posture, not ERROR-ing every check.
+func (s *session) authorizationDisabled(ctx context.Context) bool {
+	res, err := s.runCommand(ctx, bson.M{"getCmdLineOpts": 1})
+	if err != nil {
+		return false
+	}
+	rows := s.projectCmdLineOpts(res, "authorization")
+	return len(rows) == 1 && rows[0]["Value"] == "disabled"
+}
+
+// SelfCheck verifies the scanner's EFFECTIVE privileges (connectionStatus
+// with showPrivileges:true) contain no data-access or admin actions, so
+// inherited over-privilege is rejected. Falls back to direct role names
+// via usersInfo when connectionStatus is unavailable.
 func (s *session) SelfCheck(ctx context.Context) error {
+	if s.authorizationDisabled(ctx) {
+		return nil
+	}
+	if res, err := s.runCommand(ctx, bson.M{"connectionStatus": 1, "showPrivileges": true}); err == nil {
+		authInfo := subDoc(res, "authInfo")
+		privs := docList(authInfo["privileges"])
+		if len(privs) > 0 {
+			if bad := effectivePrivilegeViolation(privs); bad != "" {
+				return fmt.Errorf("scanner account holds dangerous effective privilege action %q", bad)
+			}
+			return nil
+		}
+	}
+	return s.selfCheckDirectRoles(ctx)
+}
+
+// selfCheckDirectRoles is the fallback: direct role names from usersInfo
+// (credentials suppressed) must contain no over-privileged built-in role.
+func (s *session) selfCheckDirectRoles(ctx context.Context) error {
 	username := s.target.Auth.Username
 	authDB := s.target.Database
 	if authDB == "" {
