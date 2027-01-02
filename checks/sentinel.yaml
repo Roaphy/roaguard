@@ -168,10 +168,10 @@
     source: Redis and Valkey server source branches and M6c verification ledger
     checked: '2027-01-02'
 - id: RG-SN-NET-001
-  title: Protected mode is enabled
+  title: Sentinel listens on the standard port (INFO tcp_port)
   engine: sentinel
   version_range: '>=7.2.0'
-  severity: high
+  severity: low
   domain: network
   kind: config
   query:
@@ -180,25 +180,24 @@
     - id: full
       mode: full
       requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","protected-mode"]'
+      - sentinel.info
+      sql: '["INFO","server","tcp_port"]'
     - id: var
       mode: any
       requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","protected-mode"]'
+      - sentinel.info
+      sql: '["INFO","server","tcp_port"]'
     projection:
     - Variable_name
     - Value
   expected:
-    eq: 'yes'
-  rationale: With protected-mode off, a Sentinel bound without authentication is reachable from any network interface and its topology commands become unauthenticated attack surface.
-  remediation: Set protected-mode=yes, bind to loopback or private addresses, and require authentication for any network-exposed Sentinel.
+    eq: '26379'
+  rationale: INFO server tcp_port reports the effective Sentinel listen port (the plaintext port, or the TLS port when port=0). A non-standard port usually means a drifted or shadow Sentinel instance. Note that generic CONFIG GET (bind, protected-mode, tls-*) is not part of a Sentinel command table and cannot be audited remotely on this engine.
+  remediation: Listen on the standard Sentinel port 26379 (port 0 with tls-port 26379 for TLS-only), and audit bind/protected-mode/tls settings from the Sentinel configuration file on the host.
   evidence:
   - Variable_name
   - Value
   ledger_ids:
-  - RD-8.2-CFG-PROTECTED-MODE
   - SEN-RD82-SENTINEL-CFGGET
   references:
   - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
@@ -207,49 +206,6 @@
     source: Redis and Valkey server source branches and M6c verification ledger
     checked: '2027-01-02'
 - id: RG-SN-NET-002
-  title: Bind address is not wildcard unless allowlisted
-  engine: sentinel
-  version_range: '>=7.2.0'
-  severity: medium
-  domain: network
-  kind: config
-  query:
-    type: variable
-    statements:
-    - id: full
-      mode: full
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","bind"]'
-    - id: var
-      mode: any
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","bind"]'
-    projection:
-    - Variable_name
-    - Value
-  expected:
-    in: ${params.allowed_bind_addresses}
-  rationale: A wildcard bind exposes the Sentinel port on every network interface.
-  remediation: Bind Sentinel to loopback or specific management addresses, or explicitly allow an address in params.allowed_bind_addresses.
-  evidence:
-  - Variable_name
-  - Value
-  ledger_ids:
-  - RD-8.2-CFG-PROTECTED-MODE
-  references:
-  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
-  verified:
-    status: verified
-    source: Redis and Valkey server source branches and M6c verification ledger
-    checked: '2027-01-02'
-  params:
-    allowed_bind_addresses:
-    - 127.0.0.1
-    - localhost
-    - ::1
-- id: RG-SN-NET-003
   title: Hostname resolution is disabled (resolve-hostnames)
   engine: sentinel
   version_range: '>=7.2.0'
@@ -288,7 +244,7 @@
     status: verified
     source: Redis and Valkey server source branches and M6c verification ledger
     checked: '2027-01-02'
-- id: RG-SN-NET-004
+- id: RG-SN-NET-003
   title: Hostname announcement is disabled (announce-hostnames)
   engine: sentinel
   version_range: '>=7.2.0'
@@ -327,166 +283,6 @@
     status: verified
     source: Redis and Valkey server source branches and M6c verification ledger
     checked: '2027-01-02'
-- id: RG-SN-TLS-001
-  title: TLS listener port is configured
-  engine: sentinel
-  version_range: '>=7.2.0'
-  severity: high
-  domain: tls
-  kind: config
-  query:
-    type: variable
-    statements:
-    - id: full
-      mode: full
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-port"]'
-    - id: var
-      mode: any
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-port"]'
-    projection:
-    - Variable_name
-    - Value
-  expected:
-    gte: 1
-  rationale: Without a TLS listener, Sentinel client credentials and topology commands cross the network in plaintext.
-  remediation: Configure tls-port with server certificates and require TLS for network clients.
-  evidence:
-  - Variable_name
-  - Value
-  ledger_ids:
-  - RD-8.2-CFG-TLS-AUTH-CLIENTS
-  references:
-  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/
-  verified:
-    status: verified
-    source: Redis and Valkey server source branches and M6c verification ledger
-    checked: '2027-01-02'
-- id: RG-SN-TLS-002
-  title: Plaintext listener is disabled when TLS is used
-  engine: sentinel
-  version_range: '>=7.2.0'
-  severity: medium
-  domain: tls
-  kind: config
-  query:
-    type: variable
-    statements:
-    - id: full
-      mode: full
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","port"]'
-    - id: var
-      mode: any
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","port"]'
-    projection:
-    - Variable_name
-    - Value
-  expected:
-    eq: '0'
-  rationale: Leaving the plaintext Sentinel port (26379 by default) open allows credential and topology-command exposure for any client that skips TLS, even when a TLS port exists.
-  remediation: Set port=0 so only the TLS listener accepts connections.
-  evidence:
-  - Variable_name
-  - Value
-  ledger_ids:
-  - RD-8.2-CFG-TLS-AUTH-CLIENTS
-  references:
-  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/
-  verified:
-    status: verified
-    source: Redis and Valkey server source branches and M6c verification ledger
-    checked: '2027-01-02'
-- id: RG-SN-TLS-003
-  title: Client certificates are not required to be absent (tls-auth-clients)
-  engine: sentinel
-  version_range: '>=7.2.0'
-  severity: medium
-  domain: tls
-  kind: config
-  query:
-    type: variable
-    statements:
-    - id: full
-      mode: full
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-auth-clients"]'
-    - id: var
-      mode: any
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-auth-clients"]'
-    projection:
-    - Variable_name
-    - Value
-  expected:
-    in: ${params.allowed_tls_auth_clients}
-  rationale: tls-auth-clients=no accepts TLS connections without any client certificate, weakening transport authentication where mTLS is expected.
-  remediation: Set tls-auth-clients to yes, or optional only when password ACL authentication is enforced for every account.
-  evidence:
-  - Variable_name
-  - Value
-  ledger_ids:
-  - RD-8.2-CFG-TLS-AUTH-CLIENTS
-  references:
-  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/
-  verified:
-    status: verified
-    source: Redis and Valkey server source branches and M6c verification ledger
-    checked: '2027-01-02'
-  params:
-    allowed_tls_auth_clients:
-    - optional
-    - yes
-- id: RG-SN-TLS-004
-  title: TLS protocols allow only TLS 1.2 and TLS 1.3
-  engine: sentinel
-  version_range: '>=7.2.0'
-  severity: high
-  domain: tls
-  kind: config
-  query:
-    type: variable
-    statements:
-    - id: full
-      mode: full
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-protocols"]'
-    - id: var
-      mode: any
-      requires:
-      - sentinel.generic_config_get
-      sql: '["CONFIG","GET","tls-protocols"]'
-    projection:
-    - Variable_name
-    - Value
-  expected:
-    subset_of: ${params.allowed_tls_protocols}
-  rationale: Empty tls-protocols enables every protocol version including obsolete TLS 1.0/1.1 with known weaknesses (normalized at collection time).
-  remediation: Set tls-protocols to TLSv1.2 and TLSv1.3 only.
-  evidence:
-  - Variable_name
-  - Value
-  ledger_ids:
-  - RD-8.2-CFG-TLS-AUTH-CLIENTS
-  references:
-  - https://redis.io/docs/latest/operate/oss_and_stack/management/security/encryption/
-  verified:
-    status: verified
-    source: Redis and Valkey server source branches and M6c verification ledger
-    checked: '2027-01-02'
-  params:
-    allowed_tls_protocols:
-    - TLSv1.2
-    - TLSv1.3
 - id: RG-SN-LIFE-001
   title: Release line is within vendor support
   engine: sentinel

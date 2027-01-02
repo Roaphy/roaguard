@@ -114,21 +114,21 @@ for f in data["findings"]:
         print(f"ERROR finding in {path.name}: {f}")
 
 if mode.endswith("hardened"):
-    for suffix in ["AUTH-001", "AUTH-002", "NET-001", "NET-002", "TLS-001", "TLS-002", "TLS-003", "TLS-004", "LIFE-001"]:
+    for suffix in ["AUTH-001", "AUTH-002", "NET-001", "LIFE-001"]:
         expect(suffix, "PASS")
     # SENTINEL CONFIG GET cannot be granted without CONFIG SET (ACL allows
     # one pipe level), so the default-tier scanner cannot evaluate these;
     # they degrade to MANUAL by capability design (full tier evaluates).
-    for suffix in ["AUTH-003", "AUTH-004", "NET-003", "NET-004"]:
+    # Generic CONFIG GET (bind/protected-mode/tls-*) is not in a Sentinel
+    # command table at all, so those parameters are not catalogued.
+    for suffix in ["AUTH-003", "AUTH-004", "NET-002", "NET-003"]:
         expect(suffix, "MANUAL")
 else:
-    for suffix in ["AUTH-001", "AUTH-002", "NET-001", "NET-002", "TLS-001", "TLS-002", "TLS-004"]:
+    for suffix in ["AUTH-001", "AUTH-002"]:
         expect(suffix, "FAIL")
-    for suffix in ["AUTH-003", "AUTH-004", "NET-003", "NET-004"]:
+    expect("NET-001", "PASS")
+    for suffix in ["AUTH-003", "AUTH-004", "NET-002", "NET-003"]:
         expect(suffix, "MANUAL")
-    # tls-auth-clients defaults to yes in the server config even without a
-    # TLS listener, so TLS-003 legitimately PASSes on the weak profile.
-    expect("TLS-003", "PASS")
     expect("LIFE-001", "PASS")
 print(f"ok: {path.name} expectations met")
 PY

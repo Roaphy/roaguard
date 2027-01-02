@@ -7,7 +7,7 @@
 # Security model:
 #   - Scanner user has NO key patterns (resetchannels/resetkeys) and no
 #     data-node commands of any kind.
-#   - Only audit-read commands: PING, HELLO, INFO, CONFIG|GET,
+#   - Only audit-read commands: PING, HELLO, INFO,
 #     ACL|LIST, ACL|GETUSER, ACL|WHOAMI, CLIENT|SETINFO, and the read-only
 #     SENTINEL subcommands (MASTERS, MASTER, REPLICAS,
 #     GET-MASTER-ADDR-BY-NAME). SENTINEL CONFIG GET is deliberately not
@@ -27,7 +27,7 @@
 #   - SENTINEL MASTERS output is projected the same way: auth-pass and
 #     auth-user become set/unset booleans (auth_pass_set/auth_user_set).
 
-ACL SETUSER roaguard_scan reset on >REPLACE_INTERACTIVELY resetkeys -@all +ping +hello +auth +info +config|get +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name
+ACL SETUSER roaguard_scan reset on >REPLACE_INTERACTIVELY resetkeys -@all +ping +hello +auth +info +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name
 
 # Server-side hardening guidance (apply per deployment policy):
 #

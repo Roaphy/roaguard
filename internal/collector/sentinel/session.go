@@ -251,7 +251,14 @@ func (s *session) Fetch(ctx context.Context, ref collector.StatementRef) collect
 		if len(args) > 1 {
 			section = args[1]
 		}
-		return s.fetchInfo(callCtx, section)
+		field := ""
+		if len(args) > 2 {
+			field = args[2]
+		}
+		if len(args) > 3 {
+			return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: errors.New("INFO statements take at most a section and one field")}
+		}
+		return s.fetchInfo(callCtx, section, field)
 	case "PING":
 		if err := s.client.Ping(callCtx).Err(); err != nil {
 			return collector.FactResult{ErrorClass: classifyError(callCtx, err), Err: s.scrub(err)}
@@ -457,7 +464,7 @@ func (s *session) fetchACLList(ctx context.Context) collector.FactResult {
 	return collector.FactResult{Columns: []string{"user", "enabled", "nopass_enabled", "passwordless_enabled", "has_password", "dangerous_grants", "key_patterns"}, Rows: rows}
 }
 
-func (s *session) fetchInfo(ctx context.Context, section string) collector.FactResult {
+func (s *session) fetchInfo(ctx context.Context, section, field string) collector.FactResult {
 	switch strings.ToLower(section) {
 	case "server", "sentinel", "clients":
 	default:
@@ -466,6 +473,18 @@ func (s *session) fetchInfo(ctx context.Context, section string) collector.FactR
 	fields, err := s.infoFields(ctx, section)
 	if err != nil {
 		return collector.FactResult{ErrorClass: classifyError(ctx, err), Err: s.scrub(err)}
+	}
+	if field != "" {
+		// Single-field INFO statements (variable checks) are restricted
+		// to tcp_port: the only INFO server field the catalog evaluates.
+		if !strings.EqualFold(section, "server") || !strings.EqualFold(field, "tcp_port") {
+			return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: fmt.Errorf("INFO field %q is not permitted", field)}
+		}
+		v, ok := fields["tcp_port"]
+		if !ok {
+			return collector.FactResult{ErrorClass: core.ErrUnknownVariable, Err: fmt.Errorf("unknown INFO field %q", field)}
+		}
+		return collector.FactResult{Columns: []string{"Variable_name", "Value"}, Rows: []map[string]any{{"Variable_name": "tcp_port", "Value": v}}}
 	}
 	names := make([]string, 0, len(fields))
 	for k := range fields {

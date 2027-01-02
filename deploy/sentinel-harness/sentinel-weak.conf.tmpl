@@ -11,4 +11,4 @@ sentinel announce-hostnames yes
 # Scanner account for the weak profile: restricted commands but nopass, so
 # SelfCheck passes while RG-SN-AUTH-001 FAILs on every nopass account
 # (including the factory default user above).
-user roaguard_scan on nopass resetkeys -@all +ping +hello +auth +info +config|get +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name
+user roaguard_scan on nopass resetkeys -@all +ping +hello +auth +info +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name
