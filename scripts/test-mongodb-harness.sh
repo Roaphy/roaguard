@@ -52,12 +52,15 @@ chmod 755 "$TLS_DIR"
 chmod 644 "$TLS_DIR"/*
 export ROAGUARD_MONGO_TLS_HARDENED="$TLS_DIR"
 
-# Substitute the scanner password into a generated init script copy.
-sed "s/__SCAN_PASSWORD__/${ROAGUARD_SCAN_PASSWORD}/g" "$HARNESS_DIR/init.js" >"$TMP_DIR/init.js"
-export ROAGUARD_MONGO_INIT_JS="$TMP_DIR/init.js"
-
 echo "test-mongodb-harness: building roaguard"
 CGO_ENABLED=0 go build -trimpath -o "$TMP_DIR/roaguard" ./cmd/roaguard
+
+# Execute the embedded grants script directly: generate the init script
+# from `roaguard grants mongodb` itself (password substituted), so any
+# mongosh syntax regression in grants/mongodb-default.sql fails here.
+"$TMP_DIR/roaguard" grants mongodb --mode default \
+  | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" >"$TMP_DIR/init.js"
+export ROAGUARD_MONGO_INIT_JS="$TMP_DIR/init.js"
 
 write_targets() {
   local path="$1" port="$2" host="$3" tls_extra="$4"

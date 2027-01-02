@@ -4777,6 +4777,201 @@
       "note": "Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.",
       "status": "VERIFIED",
       "evidence": "cycle 9.2: eol=2031-11-19 (latest 9.2.2, releaseDate=2026-11-19)"
+    },
+    {
+      "id": "SEN-7.4-SENTINEL-CFGGET",
+      "engine": "sentinel",
+      "versions": "7.4",
+      "claim": "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "network",
+      "note": "M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.",
+      "status": "VERIFIED",
+      "evidence": "elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel"
+    },
+    {
+      "id": "SEN-7.4-SENTINEL-AUTH",
+      "engine": "sentinel",
+      "versions": "7.4",
+      "claim": "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "authentication",
+      "note": "sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.",
+      "status": "VERIFIED",
+      "evidence": "+; } if (stringmatch(pattern, \"sentinel-user\", 1) && !dictFind(d, \"sentinel-user\")) { addReplyBulkCString(c, \"sen"
+    },
+    {
+      "id": "SEN-7.4-CMD-WRITE",
+      "engine": "sentinel",
+      "versions": "7.4",
+      "claim": "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "privileges",
+      "note": "Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).",
+      "status": "VERIFIED",
+      "evidence": "} } else if (!strcasecmp(c->argv[1]->ptr,\"failover\")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance"
+    },
+    {
+      "id": "SEN-8.2-SENTINEL-CFGGET",
+      "engine": "sentinel",
+      "versions": "8.2",
+      "claim": "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "network",
+      "note": "M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.",
+      "status": "VERIFIED",
+      "evidence": "elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel"
+    },
+    {
+      "id": "SEN-8.2-SENTINEL-AUTH",
+      "engine": "sentinel",
+      "versions": "8.2",
+      "claim": "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "authentication",
+      "note": "sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.",
+      "status": "VERIFIED",
+      "evidence": "+; } if (stringmatch(pattern, \"sentinel-user\", 1) && !dictFind(d, \"sentinel-user\")) { addReplyBulkCString(c, \"sen"
+    },
+    {
+      "id": "SEN-8.2-CMD-WRITE",
+      "engine": "sentinel",
+      "versions": "8.2",
+      "claim": "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig",
+      "refs": [
+        "https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"
+      ],
+      "area": "privileges",
+      "note": "Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).",
+      "status": "VERIFIED",
+      "evidence": "} } else if (!strcasecmp(c->argv[1]->ptr,\"failover\")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance"
+    },
+    {
+      "id": "SEN-VK7.2-SENTINEL-CFGGET",
+      "engine": "sentinel",
+      "versions": "VK7.2",
+      "claim": "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "network",
+      "note": "M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.",
+      "status": "VERIFIED",
+      "evidence": "elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel"
+    },
+    {
+      "id": "SEN-VK7.2-SENTINEL-AUTH",
+      "engine": "sentinel",
+      "versions": "VK7.2",
+      "claim": "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "authentication",
+      "note": "sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.",
+      "status": "VERIFIED",
+      "evidence": "+; } if (stringmatch(pattern, \"sentinel-user\", 1) && !dictFind(d, \"sentinel-user\")) { addReplyBulkCString(c, \"sen"
+    },
+    {
+      "id": "SEN-VK7.2-CMD-WRITE",
+      "engine": "sentinel",
+      "versions": "VK7.2",
+      "claim": "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "privileges",
+      "note": "Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).",
+      "status": "VERIFIED",
+      "evidence": "} } else if (!strcasecmp(c->argv[1]->ptr,\"failover\")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance"
+    },
+    {
+      "id": "SEN-VK8.0-SENTINEL-CFGGET",
+      "engine": "sentinel",
+      "versions": "VK8.0",
+      "claim": "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "network",
+      "note": "M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.",
+      "status": "VERIFIED",
+      "evidence": "elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel"
+    },
+    {
+      "id": "SEN-VK8.0-SENTINEL-AUTH",
+      "engine": "sentinel",
+      "versions": "VK8.0",
+      "claim": "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "authentication",
+      "note": "sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.",
+      "status": "VERIFIED",
+      "evidence": "+; } if (stringmatch(pattern, \"sentinel-user\", 1) && !dictFind(d, \"sentinel-user\")) { addReplyBulkCString(c, \"sen"
+    },
+    {
+      "id": "SEN-VK8.0-CMD-WRITE",
+      "engine": "sentinel",
+      "versions": "VK8.0",
+      "claim": "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "privileges",
+      "note": "Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).",
+      "status": "VERIFIED",
+      "evidence": "} } else if (!strcasecmp(c->argv[1]->ptr, \"failover\")) { /* SENTINEL FAILOVER <primary-name> */ sentinelValkeyInstanc"
+    },
+    {
+      "id": "SEN-VK8.1-SENTINEL-CFGGET",
+      "engine": "sentinel",
+      "versions": "VK8.1",
+      "claim": "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "network",
+      "note": "M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.",
+      "status": "VERIFIED",
+      "evidence": "elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel"
+    },
+    {
+      "id": "SEN-VK8.1-SENTINEL-AUTH",
+      "engine": "sentinel",
+      "versions": "VK8.1",
+      "claim": "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "authentication",
+      "note": "sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.",
+      "status": "VERIFIED",
+      "evidence": "+; } if (stringmatch(pattern, \"sentinel-user\", 1) && !dictFind(d, \"sentinel-user\")) { addReplyBulkCString(c, \"sen"
+    },
+    {
+      "id": "SEN-VK8.1-CMD-WRITE",
+      "engine": "sentinel",
+      "versions": "VK8.1",
+      "claim": "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig",
+      "refs": [
+        "https://valkey.io/topics/sentinel/"
+      ],
+      "area": "privileges",
+      "note": "Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).",
+      "status": "VERIFIED",
+      "evidence": "} } else if (!strcasecmp(c->argv[1]->ptr, \"failover\")) { /* SENTINEL FAILOVER <primary-name> */ sentinelValkeyInstanc"
     }
   ]
 }

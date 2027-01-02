@@ -163,6 +163,12 @@ func (s *Server) validateTargetInput(in *targetInput) error {
 		if in.Flavor != "" && in.Flavor != "valkey" {
 			return fmt.Errorf("flavor %q is not valid for valkey", in.Flavor)
 		}
+	case "sentinel":
+		switch in.Flavor {
+		case "", "redis", "valkey":
+		default:
+			return fmt.Errorf("flavor %q is not valid for sentinel", in.Flavor)
+		}
 	}
 	if strings.TrimSpace(in.Host) == "" {
 		return fmt.Errorf("host is required")

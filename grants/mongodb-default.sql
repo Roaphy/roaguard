@@ -1,18 +1,18 @@
--- SPDX-License-Identifier: Apache-2.0
--- roaguard least-privilege scanner setup for MongoDB 6.0 / 7.0 / 8.0 / 9.0.
--- Run with mongosh against the admin database as an administrator.
---
--- Security model:
---   - Custom role roaguardMonitor with cluster monitor actions only
---     (getParameter, serverStatus, hostInfo, getCmdLineOpts) plus viewUser
---     for usersInfo. ZERO find privileges anywhere: the scanner can never
---     read application collections.
---   - usersInfo is always requested with showCredentials:false and
---     showCustomData:false, and the collector strips credential fields at
---     collection time regardless.
---   - Direct connections only (the collector uses SetDirect): the scanner
---     authenticates to one member/mongos at a time.
---   - Replace the password interactively; never commit it.
+// SPDX-License-Identifier: Apache-2.0
+// roaguard least-privilege scanner setup for MongoDB 6.0 / 7.0 / 8.0 / 9.0.
+// Run with mongosh against the admin database as an administrator.
+//
+// Security model:
+//   - Custom role roaguardMonitor with cluster monitor actions only
+//     (getParameter, serverStatus, hostInfo, getCmdLineOpts) plus viewUser
+//     for usersInfo. ZERO find privileges anywhere: the scanner can never
+//     read application collections.
+//   - usersInfo is always requested with showCredentials:false and
+//     showCustomData:false, and the collector strips credential fields at
+//     collection time regardless.
+//   - Direct connections only (the collector uses SetDirect): the scanner
+//     authenticates to one member/mongos at a time.
+//   - Replace the password interactively; never commit it.
 
 db = db.getSiblingDB("admin");
 

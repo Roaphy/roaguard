@@ -102,11 +102,11 @@ GH_FILES = {
     "px30": ["lib/Admin_Handler.cpp", "lib/ProxySQL_Admin.cpp"],
     "mo70": ["src/mongo/db/commands/generic_servers.idl", "src/mongo/db/auth/sasl_options.idl", "src/mongo/db/mongod_options_general.idl", "src/mongo/db/auth/builtin_roles.yml", "src/mongo/db/commands/user_management_commands.idl"],
     "mo80": ["src/mongo/db/commands/generic_servers.idl", "src/mongo/db/auth/sasl_options.idl", "src/mongo/db/mongod_options_general.idl", "src/mongo/db/auth/builtin_roles.yml", "src/mongo/db/commands/user_management_commands.idl"],
-    "rd74": ["src/config.c", "src/acl.c", "src/server.c"],
-    "rd82": ["src/config.c", "src/acl.c", "src/server.c"],
-    "vk72": ["src/config.c", "src/acl.c", "src/server.c"],
-    "vk80": ["src/config.c", "src/acl.c", "src/server.c"],
-    "vk81": ["src/config.c", "src/acl.c", "src/server.c"],
+    "rd74": ["src/config.c", "src/acl.c", "src/server.c", "src/sentinel.c"],
+    "rd82": ["src/config.c", "src/acl.c", "src/server.c", "src/sentinel.c"],
+    "vk72": ["src/config.c", "src/acl.c", "src/server.c", "src/sentinel.c"],
+    "vk80": ["src/config.c", "src/acl.c", "src/server.c", "src/sentinel.c"],
+    "vk81": ["src/config.c", "src/acl.c", "src/server.c", "src/sentinel.c"],
 }
 PG = "https://www.postgresql.org/docs/"
 PG_VERSIONS = ("15", "16", "17", "18", "19")
@@ -795,6 +795,18 @@ for v, k in (("7.2", "vk72"), ("8.0", "vk80"), ("8.1", "vk81")):
 
 for cyc, md, sd in (("7.2", "2027-04-16", "2029-04-16"), ("8.0", "2027-09-15", "2027-09-15"), ("8.1", "2028-03-31", "2030-03-31"), ("9.0", "2028-10-21", "2028-10-21"), ("9.1", "2029-05-19", "2031-05-19"), ("9.2", "2029-11-19", "2031-11-19")):
     claim(f"LIFE-VALKEY-{cyc}", "valkey", cyc, f"Valkey {cyc} maintenance ends {md}, extended security ends {sd} (official releases policy)", ["https://valkey.io/topics/releases/"], [jeol("eol/valkey", cyc)], "lifecycle", note="Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.")
+
+
+# ---- Redis/Valkey Sentinel (M6c) -------------------------------------------
+for v, k in (("7.4", "rd74"), ("8.2", "rd82")):
+    claim(f"SEN-{v}-SENTINEL-CFGGET", "sentinel", v, "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames", ["https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"], [grep(GH(k, "src/sentinel.c"), r"void sentinelConfigGetCommand\(client \*c\)"), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern,\s*"resolve-hostnames"'), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "announce-hostnames"')], "network", note="M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.")
+    claim(f"SEN-{v}-SENTINEL-AUTH", "sentinel", v, "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)", ["https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"], [grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "sentinel-user"'), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "sentinel-pass"')], "authentication", note="sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.")
+    claim(f"SEN-{v}-CMD-WRITE", "sentinel", v, "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig", ["https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/"], [grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"failover"\)'), grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"flushconfig"\)'), grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"remove"\)')], "privileges", note="Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).")
+
+for v, k in (("VK7.2", "vk72"), ("VK8.0", "vk80"), ("VK8.1", "vk81")):
+    claim(f"SEN-{v}-SENTINEL-CFGGET", "sentinel", v, "SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames", ["https://valkey.io/topics/sentinel/"], [grep(GH(k, "src/sentinel.c"), r"void sentinelConfigGetCommand\(client \*c\)"), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern,\s*"resolve-hostnames"'), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "announce-hostnames"')], "network", note="M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.")
+    claim(f"SEN-{v}-SENTINEL-AUTH", "sentinel", v, "SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials)", ["https://valkey.io/topics/sentinel/"], [grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "sentinel-user"'), grep(GH(k, "src/sentinel.c"), r'stringmatch\(pattern, "sentinel-pass"')], "authentication", note="sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.")
+    claim(f"SEN-{v}-CMD-WRITE", "sentinel", v, "SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig", ["https://valkey.io/topics/sentinel/"], [grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"failover"\)'), grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"flushconfig"\)'), grep(GH(k, "src/sentinel.c"), r'!strcasecmp\(c->argv\[1\]->ptr,\s*"remove"\)')], "privileges", note="Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).")
 
 
 # ---------------------------------------------------------------- evaluator

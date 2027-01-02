@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+# Weak Sentinel profile: plaintext wildcard listener, protected-mode off,
+# factory default ACL user (on, nopass, ~*, +@all), no master/peer auth,
+# hostname resolution and announcement on, no TLS listener.
+bind 0.0.0.0
+protected-mode no
+port 26379
+sentinel monitor mymaster 127.0.0.1 6391 1
+sentinel resolve-hostnames yes
+sentinel announce-hostnames yes

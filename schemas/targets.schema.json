@@ -32,6 +32,7 @@
               "mongodb",
               "redis",
               "valkey",
+              "sentinel",
               "opensearch",
               "clickhouse",
               "cassandra"

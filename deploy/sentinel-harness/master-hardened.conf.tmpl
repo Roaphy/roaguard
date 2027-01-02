@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+# Hardened harness master (data node). Placeholders substituted by
+# scripts/test-sentinel-harness.sh. Loopback-only; requirepass plus a
+# dedicated ACL user that Sentinel authenticates as.
+bind 127.0.0.1
+port 6391
+protected-mode yes
+requirepass __MASTER_PASSWORD__
+user roaguard_sentinel on >__MASTER_PASSWORD__ resetkeys -@all +ping +info +psync +replconf +client|setinfo

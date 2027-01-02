@@ -79,12 +79,15 @@ func NewCatalog(datasets ...Dataset) (*Catalog, error) {
 		if _, err := time.Parse(dateLayout, ds.AsOf); err != nil {
 			return nil, fmt.Errorf("lifecycle dataset %q invalid as_of %q: %w", ds.Engine, ds.AsOf, err)
 		}
-		if len(ds.Flavors) > 0 {
-			for _, f := range ds.Flavors {
-				c.byFlavor[strings.ToLower(f)] = ds
-			}
-		} else {
-			c.byEngine[strings.ToLower(ds.Engine)] = ds
+		// Index by engine unconditionally, and additionally by each
+		// declared flavor. Flavor-first lookup still wins in lookup();
+		// indexing by engine as well keeps plain engine lookups working
+		// for datasets that also declare flavors (for example the Redis
+		// dataset declaring flavor "redis", which Sentinel scans resolve
+		// against through flavor-first lookup).
+		c.byEngine[strings.ToLower(ds.Engine)] = ds
+		for _, f := range ds.Flavors {
+			c.byFlavor[strings.ToLower(f)] = ds
 		}
 	}
 	return c, nil

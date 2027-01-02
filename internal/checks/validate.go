@@ -15,7 +15,7 @@ var (
 
 	validEngines = map[string]bool{
 		"mysql": true, "postgresql": true, "mariadb": true, "proxysql": true,
-		"mongodb": true, "redis": true, "valkey": true, "opensearch": true, "clickhouse": true, "cassandra": true,
+		"mongodb": true, "redis": true, "valkey": true, "sentinel": true, "opensearch": true, "clickhouse": true, "cassandra": true,
 	}
 	validSeverities = map[core.Severity]bool{
 		core.SeverityCritical: true, core.SeverityHigh: true, core.SeverityMedium: true,

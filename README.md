@@ -42,7 +42,8 @@ harnesses for each engine.
 - **Phase 2:** MariaDB 10.11–12.3, ProxySQL 3.x (dedicated collector with
   `interpolateParams=true` and no MySQL session-init statements, two-tier
   stats/admin credentials), MongoDB 7.0/8.0, Redis 7.2/7.4/8.x,
-  Valkey 7.2/8.x/9.x
+  Valkey 7.2/8.x/9.x, Redis/Valkey Sentinel 7.2/8.x/9.x (isolated
+  `sentinel` engine, default port 26379)
 - **Web console (M5):** loopback `roaguard serve` API on `127.0.0.1:8766`
   with an embedded React + Vite console (posture dashboard, risk map,
   targets, live scans, findings workbench, GRANT viewer, report downloads)
@@ -78,6 +79,7 @@ harnesses for each engine.
 - [Least-privilege GRANT scripts](docs/grants.md)
 - [Phase 1 check catalog](docs/phase1-checks.md)
 - [Phase 1 verification ledger](docs/verification-ledger.md)
+- [Running as a systemd service](docs/systemd.md) (hardened unit in `deploy/systemd/`)
 - [Security policy](SECURITY.md)
 
 ## Build and local checks
@@ -121,10 +123,11 @@ scripts; SARIF output is 2.1.0. Both apply the same redaction rules as JSON.
 
 `roaguard grants` prints the embedded least-privilege setup scripts for
 `mysql`, `percona`, `pxc`, `postgresql`, `mariadb`, `proxysql`, `mongodb`,
-`redis`, and `valkey`, with `--mode default` (zero-DDL / least-privilege,
-recommended) or `--mode full` (opt-in Mode B). For ProxySQL, `full` uses
-read-write admin credentials and is explicitly warned about; Redis/Valkey
-scripts are restricted ACL users (no keyspace access). The MySQL 8.0
+`redis`, `valkey`, and `sentinel`, with `--mode default` (zero-DDL /
+least-privilege, recommended) or `--mode full` (opt-in Mode B). For ProxySQL,
+`full` uses read-write admin credentials and is explicitly warned about;
+Redis/Valkey/Sentinel scripts are restricted ACL users (no keyspace access;
+Sentinel grants only read-only SENTINEL subcommands). The MySQL 8.0
 compatibility harness runs only in the nightly workflow
 (`.github/workflows/mysql80-nightly.yml`), not in pull-request CI.
 

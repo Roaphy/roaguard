@@ -25,6 +25,7 @@ allowed_ports:
   - 27017
   - 6379
   - 6379
+  - 26379
 allow_loopback: true
 `
 
@@ -95,6 +96,15 @@ targets:
     auth:
       username: roaguard_scan
       password_env: ROAGUARD_VALKEY_SCAN_PASSWORD
+  - name: sentinel-example
+    engine: sentinel
+    flavor: redis
+    host: 127.0.0.1
+    port: 26379
+    mode: default
+    auth:
+      username: roaguard_scan
+      password_env: ROAGUARD_SENTINEL_SCAN_PASSWORD
 `
 
 func runInit(args []string, stdout, stderr io.Writer) int {
