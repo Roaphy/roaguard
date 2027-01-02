@@ -1,0 +1,466 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in Valkey 7.2/8.0/8.x/9.x checks (M6b, security-focused).
+# Statements are JSON command arrays executed by the Redis collector with
+# collection-time projections: sensitive CONFIG values are reduced to
+# set/unset booleans and ACL entries to structural flags. No keyspace data
+# commands (GET/SCAN/KEYS/DUMP) exist anywhere in this catalog.
+- id: RG-VK-AUTH-001
+  title: No enabled account uses nopass authentication
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
+    - id: check
+      mode: any
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
+    projection:
+    - user
+    - nopass_enabled
+  expected:
+    rows_all:
+      column: nopass_enabled
+      eq: 'false'
+  rationale: An enabled nopass account (including a default user left on with nopass) allows anyone who can reach the port to run its commands without credentials.
+  remediation: Disable the default user or give every enabled account a strong password (ACL SETUSER ... resetpass >password), especially when user default is off and named users carry the auth surface.
+  evidence:
+  - user
+  - nopass_enabled
+  ledger_ids:
+  - VK-8.1-ACL-DANGEROUS
+  references:
+  - https://valkey.io/topics/acl/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-AUTH-002
+  title: No account is granted dangerous commands
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
+    - id: check
+      mode: any
+      requires:
+      - redis.acl_list
+      sql: '["ACL","LIST"]'
+    projection:
+    - user
+    - dangerous_grants
+  expected:
+    rows_all:
+      column: dangerous_grants
+      eq: 'false'
+  rationale: FLUSHALL, DEBUG, EVAL, MODULE, CONFIG SET and category grants such as +@dangerous or +@all let a single account destroy data or rewrite server configuration.
+  remediation: Restrict every non-admin account to explicit low-risk commands; rename or disable FLUSHALL/DEBUG/EVAL/MODULE for privileged accounts and never grant +@all outside break-glass admins.
+  evidence:
+  - user
+  - dangerous_grants
+  ledger_ids:
+  - VK-8.1-ACL-DANGEROUS
+  references:
+  - https://valkey.io/topics/acl/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-NET-001
+  title: Protected mode is enabled
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","protected-mode"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","protected-mode"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'yes'
+  rationale: With protected-mode off, a Redis instance bound without authentication is reachable from any network interface.
+  remediation: Set protected-mode=yes, bind to loopback or private addresses, and require authentication for any network-exposed instance.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-PROTECTED-MODE
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-NET-002
+  title: Bind address is not wildcard unless allowlisted
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","bind"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","bind"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    in: ${params.allowed_bind_addresses}
+  rationale: A wildcard bind exposes Redis on every network interface.
+  remediation: Bind Redis to loopback or specific management addresses, or explicitly allow an address in params.allowed_bind_addresses.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-PROTECTED-MODE
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+  params:
+    allowed_bind_addresses:
+    - 127.0.0.1
+    - localhost
+    - ::1
+- id: RG-VK-TLS-001
+  title: TLS listener port is configured
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-port"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-port"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    gte: 1
+  rationale: Without a TLS listener, client credentials and data cross the network in plaintext.
+  remediation: Configure tls-port with server certificates and require TLS for network clients.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-TLS-AUTH-CLIENTS
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-TLS-002
+  title: Plaintext listener is disabled when TLS is used
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","port"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","port"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: '0'
+  rationale: Leaving the plaintext port open allows credential and data exposure for any client that skips TLS, even when a TLS port exists.
+  remediation: Set port=0 so only the TLS listener accepts connections.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-TLS-AUTH-CLIENTS
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-TLS-003
+  title: Client certificates are not required to be absent (tls-auth-clients)
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-auth-clients"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-auth-clients"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    in: ${params.allowed_tls_auth_clients}
+  rationale: tls-auth-clients=no accepts TLS connections without any client certificate, weakening transport authentication where mTLS is expected.
+  remediation: Set tls-auth-clients to yes, or optional only when password ACL authentication is enforced for every account.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-TLS-AUTH-CLIENTS
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+  params:
+    allowed_tls_auth_clients:
+    - optional
+    - yes
+- id: RG-VK-TLS-004
+  title: TLS protocols allow only TLS 1.2 and TLS 1.3
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: tls
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-protocols"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","tls-protocols"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    subset_of: ${params.allowed_tls_protocols}
+  rationale: Empty tls-protocols enables every protocol version including obsolete TLS 1.0/1.1 with known weaknesses (normalized at collection time).
+  remediation: Set tls-protocols to TLSv1.2 and TLSv1.3 only.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-TLS-AUTH-CLIENTS
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+  params:
+    allowed_tls_protocols:
+    - TLSv1.2
+    - TLSv1.3
+- id: RG-VK-SEC-001
+  title: Protected configs gate is disabled
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-protected-configs"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-protected-configs"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'no'
+  rationale: enable-protected-configs=yes allows every authenticated user to read protected (sensitive) configuration values, widening secret exposure.
+  remediation: Keep enable-protected-configs=no and grant config|get only to dedicated auditor accounts.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-ENABLE-PROTECTED-CONFIGS
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-SEC-002
+  title: DEBUG command is disabled
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-debug-command"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-debug-command"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'no'
+  rationale: The DEBUG command exposes internals that can crash the server, flush data, and leak memory contents.
+  remediation: Keep enable-debug-command=no (or local-only in development) and never grant DEBUG to application accounts.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-ENABLE-DEBUG
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-SEC-003
+  title: MODULE command is disabled
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-module-command"]'
+    - id: var
+      mode: any
+      requires:
+      - redis.config_get
+      sql: '["CONFIG","GET","enable-module-command"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'no'
+  rationale: The MODULE command loads and unloads native extension code in the server process; enabling it turns any MODULE-authorized account into code execution.
+  remediation: Keep enable-module-command=no unless a vetted module is required, and never grant MODULE to application accounts.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - VK-8.1-CFG-ENABLE-MODULE
+  references:
+  - https://valkey.io/topics/config-file/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'
+- id: RG-VK-LIFE-001
+  title: Release line is within vendor support
+  engine: valkey
+  version_range: '>=7.2.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported Valkey releases no longer receive security fixes from the vendor.
+  remediation: Upgrade to a supported Valkey release (8.1 or a current 9.x line).
+  ledger_ids:
+  - LIFE-VALKEY-7.2
+  - LIFE-VALKEY-8.0
+  - LIFE-VALKEY-8.1
+  - LIFE-VALKEY-9.0
+  - LIFE-VALKEY-9.1
+  - LIFE-VALKEY-9.2
+  references:
+  - https://valkey.io/topics/releases/
+  verified:
+    status: verified
+    source: Valkey server source branches and M6b verification ledger
+    checked: '2027-01-02'

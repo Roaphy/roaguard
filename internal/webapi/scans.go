@@ -689,6 +689,9 @@ func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *au
 		{Engine: "postgresql", Flavors: []string{"postgresql"}, DefaultPort: 5432, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/postgresql?mode=default"},
 		{Engine: "mariadb", Flavors: []string{"mariadb"}, DefaultPort: 3306, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mariadb?mode=default"},
 		{Engine: "proxysql", Flavors: []string{}, DefaultPort: 6032, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default", ReadWriteCredentialWarning: core.ReadWriteCredentialWarningText},
+		{Engine: "mongodb", Flavors: []string{"mongodb"}, DefaultPort: 27017, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mongodb?mode=default"},
+		{Engine: "redis", Flavors: []string{"redis"}, DefaultPort: 6379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/redis?mode=default"},
+		{Engine: "valkey", Flavors: []string{"valkey"}, DefaultPort: 6380, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/valkey?mode=default"},
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"engines": out})
 }
@@ -772,6 +775,36 @@ func (s *Server) handleGrants(w http.ResponseWriter, r *http.Request, _ *authInf
 			script = grants.ProxySQLDefault
 		case "full":
 			script = grants.ProxySQLFullViews
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "mongodb":
+		switch mode {
+		case "default":
+			script = grants.MongoDBDefault
+		case "full":
+			script = grants.MongoDBFullViews
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "redis":
+		switch mode {
+		case "default":
+			script = grants.RedisDefault
+		case "full":
+			script = grants.RedisFullViews
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "valkey":
+		switch mode {
+		case "default":
+			script = grants.ValkeyDefault
+		case "full":
+			script = grants.ValkeyFullViews
 		default:
 			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
 			return

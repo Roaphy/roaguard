@@ -23,6 +23,14 @@ See go.mod and go.sum for exact pinned transitive versions.
    Source: https://github.com/jackc/pgx
    Copyright (c) 2013-2021 Jack Christensen
 
+5. go.mongodb.org/mongo-driver/v2 v2.11.0
+   License: Apache-2.0
+   Source: https://github.com/mongodb/mongo-go-driver
+
+6. github.com/redis/go-redis/v9 v9.24.1
+   License: BSD-3-Clause
+   Source: https://github.com/redis/go-redis
+
 Note: github.com/santhosh-tekuri/jsonschema/v6 was intentionally not added;
 checks are validated directly in Go against schemas/*.schema.json. This file
 lists direct dependencies and is kept in lockstep with go.mod.

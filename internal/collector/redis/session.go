@@ -1,0 +1,403 @@
+// SPDX-License-Identifier: Apache-2.0
+
+package redis
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"time"
+
+	goredis "github.com/redis/go-redis/v9"
+
+	"github.com/Roaphy/roaguard/internal/collector"
+	"github.com/Roaphy/roaguard/internal/core"
+	"github.com/Roaphy/roaguard/internal/secrets"
+)
+
+type session struct {
+	target       collector.TargetSpec
+	engine       string
+	client       *goredis.Client
+	password     secrets.Value
+	queryTimeout time.Duration
+	maxRows      int
+	verifyTLS    bool
+	username     string
+	closed       bool
+}
+
+func (s *session) scrub(err error) error {
+	if err == nil {
+		return nil
+	}
+	msg := secrets.Scrub(err.Error(), s.password)
+	if msg == err.Error() {
+		return err
+	}
+	return errors.New(msg)
+}
+
+func (s *session) ctx(ctx context.Context) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(ctx, s.queryTimeout)
+}
+
+// Fingerprint reads INFO server and detects Redis vs Valkey flavor.
+func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error) {
+	fields, err := s.infoFields(ctx, "server")
+	if err != nil {
+		return collector.Fingerprint{}, fmt.Errorf("fingerprint info: %w", err)
+	}
+	version := fields["redis_version"]
+	flavor := "redis"
+	if v, ok := fields["valkey_version"]; ok && v != "" {
+		version = v
+		flavor = "valkey"
+	}
+	if version == "" {
+		return collector.Fingerprint{}, errors.New("server INFO returned no version (sentinel or non-data port?)")
+	}
+	if flavor != s.engine {
+		return collector.Fingerprint{}, fmt.Errorf("server reports %s flavor; use the %s collector", flavor, flavor)
+	}
+	role := "standalone"
+	switch fields["redis_mode"] {
+	case "sentinel":
+		role = "sentinel"
+	case "cluster":
+		role = "cluster"
+	}
+	return collector.Fingerprint{
+		Engine:      s.engine,
+		Flavor:      flavor,
+		Version:     version,
+		Role:        role,
+		TLSVerified: s.verifyTLS,
+	}, nil
+}
+
+// SelfCheck verifies the scanner's own ACL entry is restricted: enabled or
+// not is server posture (reported by checks), but the scanner must have NO
+// key patterns and NO commands beyond the audit allowlist.
+func (s *session) SelfCheck(ctx context.Context) error {
+	entry, err := s.ownACLEntry(ctx)
+	if err != nil {
+		return err
+	}
+	if entry.KeyPatterns > 0 {
+		return fmt.Errorf("scanner account %q has %d key pattern(s); M6b requires zero keyspace access", entry.User, entry.KeyPatterns)
+	}
+	for _, cmd := range entry.Commands {
+		if !allowedScannerCommand(cmd) {
+			return fmt.Errorf("scanner account %q is granted disallowed command %q", entry.User, cmd)
+		}
+	}
+	return nil
+}
+
+// ownACLEntry resolves the current username via ACL WHOAMI, then reads that
+// user's entry from ACL LIST, falling back to ACL GETUSER when LIST is
+// withheld by ACLs.
+func (s *session) ownACLEntry(ctx context.Context) (aclEntry, error) {
+	callCtx, cancel := s.ctx(ctx)
+	defer cancel()
+	who, err := s.client.Do(callCtx, "ACL", "WHOAMI").Text()
+	if err != nil {
+		return aclEntry{}, fmt.Errorf("acl whoami: %w", s.scrub(err))
+	}
+	s.username = who
+
+	listCtx, listCancel := s.ctx(ctx)
+	defer listCancel()
+	lines, listErr := s.client.ACLList(listCtx).Result()
+	if listErr == nil {
+		for _, line := range lines {
+			entry := parseACLEntry(line)
+			if entry.User == who {
+				return entry, nil
+			}
+		}
+		// LIST succeeded but our user is absent: server is not authoritative
+		// for ACLs (e.g. auth disabled with no ACL users) — fall through to
+		// GETUSER which will also fail, surfacing the real error below.
+	}
+	guCtx, guCancel := s.ctx(ctx)
+	defer guCancel()
+	raw, guErr := s.client.ACLGetUser(guCtx, who).Result()
+	if guErr != nil {
+		if listErr != nil {
+			return aclEntry{}, fmt.Errorf("acl self-inspection (list: %w; getuser: %w)", listErr, s.scrub(guErr))
+		}
+		return aclEntry{}, fmt.Errorf("scanner user %q not found in ACL LIST and GETUSER failed: %w", who, s.scrub(guErr))
+	}
+	return parseACLGetUser(who, raw), nil
+}
+
+var capabilityProbes = []struct {
+	name string
+	run  func(s *session, ctx context.Context) error
+}{
+	{name: "redis.info", run: func(s *session, ctx context.Context) error {
+		_, err := s.infoFields(ctx, "server")
+		return err
+	}},
+	{name: "redis.config_get", run: func(s *session, ctx context.Context) error {
+		_, err := s.client.ConfigGet(ctx, "protected-mode").Result()
+		return err
+	}},
+	{name: "redis.acl_list", run: func(s *session, ctx context.Context) error {
+		_, err := s.client.ACLList(ctx).Result()
+		return err
+	}},
+	{name: "redis.acl_getuser", run: func(s *session, ctx context.Context) error {
+		who := s.username
+		if who == "" {
+			var err error
+			who, err = s.client.Do(ctx, "ACL", "WHOAMI").Text()
+			if err != nil {
+				return err
+			}
+		}
+		_, err := s.client.ACLGetUser(ctx, who).Result()
+		return err
+	}},
+}
+
+// Capabilities probes command-class availability. NOPERM/unknown-command
+// errors mark a capability false; timeouts and transport failures propagate.
+func (s *session) Capabilities(ctx context.Context) (collector.Capabilities, error) {
+	caps := make(collector.Capabilities)
+	for _, probe := range capabilityProbes {
+		probeCtx, cancel := s.ctx(ctx)
+		err := probe.run(s, probeCtx)
+		cancel()
+		if err == nil {
+			caps[probe.name] = true
+			continue
+		}
+		switch classifyError(probeCtx, err) {
+		case core.ErrPermissionDenied, core.ErrUnknownVariable, core.ErrEvaluation:
+			continue
+		default:
+			return nil, fmt.Errorf("capability probe %s: %w", probe.name, err)
+		}
+	}
+	return caps, nil
+}
+
+// Fetch executes one registry statement. Statement SQL is a JSON array of
+// command arguments (e.g. ["CONFIG","GET","protected-mode"] or
+// ["ACL","LIST"]); only allowlisted command shapes execute.
+func (s *session) Fetch(ctx context.Context, ref collector.StatementRef) collector.FactResult {
+	var args []string
+	if err := json.Unmarshal([]byte(ref.SQL), &args); err != nil || len(args) == 0 {
+		return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: fmt.Errorf("redis statement is not a JSON command array")}
+	}
+	for i := range args {
+		args[i] = strings.TrimSpace(args[i])
+	}
+	cmd := strings.ToUpper(args[0])
+	callCtx, cancel := s.ctx(ctx)
+	defer cancel()
+
+	switch cmd {
+	case "CONFIG":
+		if len(args) != 3 || !strings.EqualFold(args[1], "GET") {
+			return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: errors.New("only CONFIG GET <param> statements are permitted")}
+		}
+		return s.fetchConfigGet(callCtx, args[2])
+	case "ACL":
+		if len(args) >= 2 && strings.EqualFold(args[1], "LIST") {
+			return s.fetchACLList(callCtx)
+		}
+		return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: errors.New("only ACL LIST statements are permitted via Fetch")}
+	case "INFO":
+		section := "server"
+		if len(args) > 1 {
+			section = args[1]
+		}
+		return s.fetchInfo(callCtx, section)
+	case "PING":
+		if err := s.client.Ping(callCtx).Err(); err != nil {
+			return collector.FactResult{ErrorClass: classifyError(callCtx, err), Err: s.scrub(err)}
+		}
+		return collector.FactResult{Rows: []map[string]any{{"Variable_name": "ping", "Value": "PONG"}}}
+	default:
+		return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: fmt.Errorf("command %q is not permitted for the redis collector", args[0])}
+	}
+}
+
+func (s *session) fetchConfigGet(ctx context.Context, pattern string) collector.FactResult {
+	if strings.Contains(pattern, "*") {
+		return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: errors.New("CONFIG GET patterns with wildcards are not permitted")}
+	}
+	values, err := s.client.ConfigGet(ctx, pattern).Result()
+	if err != nil {
+		return collector.FactResult{ErrorClass: classifyError(ctx, err), Err: s.scrub(err)}
+	}
+	if len(values) == 0 {
+		return collector.FactResult{ErrorClass: core.ErrUnknownVariable, Err: fmt.Errorf("unknown config parameter %q", pattern)}
+	}
+	names := make([]string, 0, len(values))
+	for k := range values {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	rows := make([]map[string]any, 0, len(names))
+	for _, name := range names {
+		rows = append(rows, map[string]any{
+			"Variable_name": name,
+			"Value":         projectConfigValue(name, values[name]),
+		})
+	}
+	if len(rows) > s.maxRows {
+		rows = rows[:s.maxRows]
+	}
+	return collector.FactResult{Columns: []string{"Variable_name", "Value"}, Rows: rows}
+}
+
+// projectConfigValue reduces sensitive config values to set/unset booleans
+// in memory; the raw secret never leaves the collector.
+func projectConfigValue(name, value string) string {
+	lower := strings.ToLower(name)
+	if isSensitiveConfigParam(lower) {
+		if value == "" {
+			return "unset"
+		}
+		return "set"
+	}
+	if lower == "bind" {
+		// Redis default bind is "127.0.0.1 -::1" (the -::1 token disables
+		// IPv6); normalize by dropping disable-prefixed tokens.
+		parts := []string{}
+		for _, tok := range strings.Fields(value) {
+			if !strings.HasPrefix(tok, "-") {
+				parts = append(parts, tok)
+			}
+		}
+		return strings.Join(parts, " ")
+	}
+	if lower == "tls-protocols" {
+		if strings.TrimSpace(value) == "" {
+			// Empty tls-protocols means all protocol versions are allowed.
+			return "TLSv1.0,TLSv1.1,TLSv1.2,TLSv1.3"
+		}
+		// CONFIG GET returns space-separated protocols; normalize to the
+		// comma-separated set form the evaluator's subset_of expects.
+		return strings.Join(strings.Fields(value), ",")
+	}
+	return value
+}
+
+func isSensitiveConfigParam(lowerName string) bool {
+	switch lowerName {
+	case "requirepass", "masterauth", "primaryauth", "tls-key-file-pass", "tls-client-key-file-pass":
+		return true
+	}
+	return strings.Contains(lowerName, "pass")
+}
+
+func (s *session) fetchACLList(ctx context.Context) collector.FactResult {
+	lines, err := s.client.ACLList(ctx).Result()
+	if err != nil {
+		return collector.FactResult{ErrorClass: classifyError(ctx, err), Err: s.scrub(err)}
+	}
+	rows := make([]map[string]any, 0, len(lines))
+	for _, line := range lines {
+		entry := parseACLEntry(line)
+		rows = append(rows, entry.row())
+		if len(rows) >= s.maxRows {
+			break
+		}
+	}
+	return collector.FactResult{Columns: []string{"user", "enabled", "nopass_enabled", "passwordless_enabled", "has_password", "dangerous_grants", "key_patterns"}, Rows: rows}
+}
+
+func (s *session) fetchInfo(ctx context.Context, section string) collector.FactResult {
+	switch strings.ToLower(section) {
+	case "server", "clients", "memory", "persistence", "stats", "replication", "cpu", "keyspace", "commandstats", "cluster":
+	default:
+		return collector.FactResult{ErrorClass: core.ErrEvaluation, Err: fmt.Errorf("INFO section %q is not permitted", section)}
+	}
+	fields, err := s.infoFields(ctx, section)
+	if err != nil {
+		return collector.FactResult{ErrorClass: classifyError(ctx, err), Err: s.scrub(err)}
+	}
+	names := make([]string, 0, len(fields))
+	for k := range fields {
+		if k == "config_file" || k == "executable" {
+			continue
+		}
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	rows := make([]map[string]any, 0, len(names))
+	for _, name := range names {
+		rows = append(rows, map[string]any{"Variable_name": name, "Value": fields[name]})
+		if len(rows) >= s.maxRows {
+			break
+		}
+	}
+	return collector.FactResult{Columns: []string{"Variable_name", "Value"}, Rows: rows}
+}
+
+func (s *session) infoFields(ctx context.Context, section string) (map[string]string, error) {
+	callCtx, cancel := s.ctx(ctx)
+	defer cancel()
+	raw, err := s.client.Info(callCtx, section).Result()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[string]string)
+	for _, line := range strings.Split(raw, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		k, v, ok := strings.Cut(line, ":")
+		if ok {
+			out[strings.TrimSpace(k)] = strings.TrimSpace(v)
+		}
+	}
+	return out, nil
+}
+
+// Close releases the client connection pool.
+func (s *session) Close() error {
+	if s.closed {
+		return nil
+	}
+	s.closed = true
+	return s.client.Close()
+}
+
+func classifyError(ctx context.Context, err error) core.ErrorClass {
+	if err == nil {
+		return ""
+	}
+	if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return core.ErrTimeout
+	}
+	msg := err.Error()
+	lower := strings.ToLower(msg)
+	switch {
+	case strings.Contains(lower, "noperm") || strings.Contains(lower, "permission") || strings.Contains(lower, "denied") || strings.Contains(lower, "not authorized"):
+		return core.ErrPermissionDenied
+	case strings.Contains(lower, "unknown command") || strings.Contains(lower, "unknown subcommand") || strings.Contains(lower, "no such"):
+		return core.ErrUnknownVariable
+	case strings.Contains(lower, "connection") || strings.Contains(lower, "dial") || strings.Contains(lower, "eof"):
+		return core.ErrConnection
+	default:
+		return core.ErrEvaluation
+	}
+}
+
+func boolStr(b bool) string {
+	if b {
+		return "true"
+	}
+	return "false"
+}

@@ -47,3 +47,35 @@ var ProxySQLDefault string
 //
 //go:embed proxysql-full-views.sql
 var ProxySQLFullViews string
+
+// MongoDBDefault is the least-privilege custom-role script for MongoDB.
+//
+//go:embed mongodb-default.sql
+var MongoDBDefault string
+
+// MongoDBFullViews is the Mode B script for MongoDB (the custom role is the
+// full-mode setup; there is no separate view layer for MongoDB).
+//
+//go:embed mongodb-full-views.sql
+var MongoDBFullViews string
+
+// RedisDefault is the restricted-ACL scanner setup script for Redis.
+//
+//go:embed redis-default.sql
+var RedisDefault string
+
+// RedisFullViews is the Mode B script for Redis (identical restricted ACL;
+// Redis has no read-write escalation tier in M6b).
+//
+//go:embed redis-full-views.sql
+var RedisFullViews string
+
+// ValkeyDefault is the restricted-ACL scanner setup script for Valkey.
+//
+//go:embed valkey-default.sql
+var ValkeyDefault string
+
+// ValkeyFullViews is the Mode B script for Valkey (identical restricted ACL).
+//
+//go:embed valkey-full-views.sql
+var ValkeyFullViews string

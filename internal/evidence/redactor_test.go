@@ -111,6 +111,49 @@ func TestSanitizeRowsStripsMariaDBPrivAndProxySQLCredentials(t *testing.T) {
 	}
 }
 
+func TestSanitizeRowsStripsMongoAndRedisSecrets(t *testing.T) {
+	r := NewRedactor()
+	rows := []map[string]any{
+		{
+			"user":           "app",
+			"credentials":    map[string]any{"SCRAM-SHA-256": map[string]any{"saltedPassword": "CANARY_SALTED", "storedKey": "CANARY_STORED"}},
+			"saltedPassword": "CANARY_SALTED_PW",
+			"storedKey":      "CANARY_STORED_KEY",
+			"serverKey":      "CANARY_SERVER_KEY",
+			"customData":     map[string]any{"note": "CANARY_CUSTOM"},
+			"requirepass":    "CANARY_REQUIREPASS",
+			"masterauth":     "CANARY_MASTERAUTH",
+			"variable_name":  "masterauth",
+			"variable_value": "CANARY_MASTERAUTH",
+			"mechanisms":     "SCRAM-SHA-256",
+			"has_password":   true,
+		},
+	}
+	allowed := []string{
+		"user", "credentials", "saltedPassword", "storedKey", "serverKey", "customData",
+		"requirepass", "masterauth", "variable_name", "variable_value", "mechanisms", "has_password",
+	}
+	res := r.SanitizeRows(rows, allowed)
+	got := res.Rows[0]
+	for _, banned := range []string{"credentials", "saltedPassword", "storedKey", "serverKey", "customData", "requirepass", "masterauth"} {
+		if _, exists := got[banned]; exists {
+			t.Fatalf("sensitive column %q leaked: %#v", banned, got)
+		}
+	}
+	blob, err := json.Marshal(res.Rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, canary := range []string{"CANARY_SALTED", "CANARY_STORED", "CANARY_SERVER_KEY", "CANARY_CUSTOM", "CANARY_REQUIREPASS", "CANARY_MASTERAUTH"} {
+		if strings.Contains(string(blob), canary) {
+			t.Fatalf("canary %q leaked into JSON: %s", canary, blob)
+		}
+	}
+	if _, exists := got["mechanisms"]; !exists {
+		t.Fatalf("safe mechanism metadata must survive: %#v", got)
+	}
+}
+
 func TestRedactValuePatterns(t *testing.T) {
 	r := NewRedactor()
 	tests := []struct {

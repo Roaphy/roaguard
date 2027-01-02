@@ -28,7 +28,7 @@ var targetNameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$`)
 
 var allowedEngines = map[string]bool{
 	"mysql": true, "postgresql": true, "mariadb": true, "proxysql": true,
-	"mongodb": true, "redis": true, "opensearch": true, "clickhouse": true,
+	"mongodb": true, "redis": true, "valkey": true, "opensearch": true, "clickhouse": true,
 	"cassandra": true,
 }
 
@@ -37,6 +37,9 @@ var allowedFlavors = map[string]map[string]bool{
 	"postgresql": {"postgresql": true},
 	"mariadb":    {"mariadb": true},
 	"proxysql":   {},
+	"mongodb":    {"mongodb": true},
+	"redis":      {"redis": true},
+	"valkey":     {"valkey": true},
 }
 
 // TLSConfig mirrors the tls block in schemas/targets.schema.json.

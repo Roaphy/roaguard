@@ -40,6 +40,13 @@ REPOS = {  # key -> (owner/repo, ref)
     "md118": ("MariaDB/server", "11.8"),
     "md123": ("MariaDB/server", "12.3"),
     "px30": ("sysown/proxysql", "v3.0"),
+    "mo70": ("mongodb/mongo", "v7.0"),
+    "mo80": ("mongodb/mongo", "v8.0"),
+    "rd74": ("redis/redis", "7.4"),
+    "rd82": ("redis/redis", "8.2"),
+    "vk72": ("valkey-io/valkey", "7.2"),
+    "vk80": ("valkey-io/valkey", "8.0"),
+    "vk81": ("valkey-io/valkey", "8.1"),
 }
 GH_FILES = {
     "my80": [
@@ -93,6 +100,13 @@ GH_FILES = {
     "md118": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mariadb_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
     "md123": ["sql/sys_vars.cc", "sql/mysqld.cc", "scripts/mariadb_system_tables.sql", "storage/innobase/handler/ha_innodb.cc"],
     "px30": ["lib/Admin_Handler.cpp", "lib/ProxySQL_Admin.cpp"],
+    "mo70": ["src/mongo/db/commands/generic_servers.idl", "src/mongo/db/auth/sasl_options.idl", "src/mongo/db/mongod_options_general.idl", "src/mongo/db/auth/builtin_roles.yml", "src/mongo/db/commands/user_management_commands.idl"],
+    "mo80": ["src/mongo/db/commands/generic_servers.idl", "src/mongo/db/auth/sasl_options.idl", "src/mongo/db/mongod_options_general.idl", "src/mongo/db/auth/builtin_roles.yml", "src/mongo/db/commands/user_management_commands.idl"],
+    "rd74": ["src/config.c", "src/acl.c", "src/server.c"],
+    "rd82": ["src/config.c", "src/acl.c", "src/server.c"],
+    "vk72": ["src/config.c", "src/acl.c", "src/server.c"],
+    "vk80": ["src/config.c", "src/acl.c", "src/server.c"],
+    "vk81": ["src/config.c", "src/acl.c", "src/server.c"],
 }
 PG = "https://www.postgresql.org/docs/"
 PG_VERSIONS = ("15", "16", "17", "18", "19")
@@ -144,6 +158,9 @@ DOCS.update({
     "percona/lifecycle": "https://www.percona.com/services/policies/percona-software-support-lifecycle",
     "eol/mysql": "https://endoflife.date/api/mysql.json",
     "eol/mariadb": "https://endoflife.date/api/mariadb.json",
+    "eol/mongodb": "https://endoflife.date/api/mongodb.json",
+    "eol/redis": "https://endoflife.date/api/redis.json",
+    "eol/valkey": "https://endoflife.date/api/valkey.json",
     "px/admin-variables": "https://proxysql.com/documentation/global-variables/admin-variables/",
     "eol/postgresql": "https://endoflife.date/api/postgresql.json",
     "go/modernc-sqlite-latest": "https://proxy.golang.org/modernc.org/sqlite/@latest",
@@ -737,6 +754,47 @@ claim("PX-3X-ADMIN-SQLITE", "proxysql", "3.0", "Admin interface is backed by emb
 claim("PX-3X-T-MAIN-GLOBAL_VARIABLES", "proxysql", "3.0", "main.global_variables holds admin/mysql variables (admin credentials, ifaces, monitor credentials)", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'global_variables')], "authentication")
 claim("PX-3X-T-MAIN-MYSQL_USERS", "proxysql", "3.0", "main.mysql_users holds frontend users including password columns", ["https://proxysql.com/documentation/the-admin-schemas/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'mysql_users')], "authentication")
 claim("PX-3X-T-STATS-MYSQL-GLOBAL", "proxysql", "3.0", "stats.stats_mysql_global holds proxy runtime counters", ["https://proxysql.com/documentation/the-admin-schemas/stats/"], [grep(GH("px30", "lib/ProxySQL_Admin.cpp"), r'stats_mysql_global')], "network")
+
+
+# ---- MongoDB 7.0 / 8.0 (M6b) ----------------------------------------------
+MO_MANUAL = "https://www.mongodb.com/docs/manual/"
+for v, k in (("7.0", "mo70"), ("8.0", "mo80")):
+    claim(f"MO-{v}-PARAM-AUTHMECHS", "mongodb", v, "security.authenticationMechanisms server parameter is defined", [MO_MANUAL + "reference/parameters/"], [grep(GH(k, "src/mongo/db/auth/sasl_options.idl"), r'"security\.authenticationMechanisms"')], "authentication")
+    claim(f"MO-{v}-PARAM-JAVASCRIPT", "mongodb", v, "security.javascriptEnabled YAML config option is defined (not a setParameter)", [MO_MANUAL + "reference/parameters/"], [grep(GH(k, "src/mongo/db/mongod_options_general.idl"), r"'security\.javascriptEnabled'")], "security")
+    claim(f"MO-{v}-PARAM-LOCALHOST-BYPASS", "mongodb", v, "security.enableLocalhostAuthBypass server parameter is defined", [MO_MANUAL + "reference/parameters/"], [grep(GH(k, "src/mongo/db/mongod_options_general.idl"), r"'security\.enableLocalhostAuthBypass'")], "authentication")
+    claim(f"MO-{v}-CMD-GETCMDLINEOPTS", "mongodb", v, "getCmdLineOpts command is defined", [MO_MANUAL + "reference/command/getCmdLineOpts/"], [grep(GH(k, "src/mongo/db/commands/generic_servers.idl"), r"command_name: getCmdLineOpts")], "network")
+    claim(f"MO-{v}-USER-SHOWCREDS-FLAG", "mongodb", v, "usersInfo supports showCredentials:false (credentials never returned)", [MO_MANUAL + "reference/command/usersInfo/"], [grep(GH(k, "src/mongo/db/commands/user_management_commands.idl"), r"showCredentials:")], "authentication", note="M6b sends showCredentials:false and showCustomData:false and strips any credential fields at collection time regardless.")
+    claim(f"MO-{v}-ROLE-CLUSTERMONITOR", "mongodb", v, "builtin clusterMonitor role includes getParameter, serverStatus, hostInfo, getCmdLineOpts cluster actions", [MO_MANUAL + "reference/built-in-roles/#clusterMonitor"], [grep(GH(k, "src/mongo/db/auth/builtin_roles.yml"), r"clusterMonitor:"), grep(GH(k, "src/mongo/db/auth/builtin_roles.yml"), r"- getParameter"), grep(GH(k, "src/mongo/db/auth/builtin_roles.yml"), r"- serverStatus"), grep(GH(k, "src/mongo/db/auth/builtin_roles.yml"), r"- getCmdLineOpts")], "privileges", note="M6b grants a narrower custom role with the same cluster actions minus database stats actions.")
+
+claim("LIFE-MONGODB-6.0", "mongodb", "6.0", "MongoDB 6.0 EOL 2025-07-31 (official lifecycle schedule)", ["https://www.mongodb.com/legal/support-policy/lifecycles"], [jeol("eol/mongodb", "6.0")], "lifecycle", note="Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.")
+claim("LIFE-MONGODB-7.0", "mongodb", "7.0", "MongoDB 7.0 EOL 2027-08-31 (official lifecycle schedule)", ["https://www.mongodb.com/legal/support-policy/lifecycles"], [jeol("eol/mongodb", "7.0")], "lifecycle", note="Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.")
+claim("LIFE-MONGODB-8.0", "mongodb", "8.0", "MongoDB 8.0 EOL 2029-10-31 (official lifecycle schedule)", ["https://www.mongodb.com/legal/support-policy/lifecycles"], [jeol("eol/mongodb", "8.0")], "lifecycle", note="Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.")
+claim("LIFE-MONGODB-9.0", "mongodb", "9.0", "MongoDB 9.0 EOL 2031-10-31 (official lifecycle schedule)", ["https://www.mongodb.com/legal/support-policy/lifecycles"], [jeol("eol/mongodb", "9.0")], "lifecycle", note="Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.")
+
+# ---- Redis 7.4 / 8.2 (M6b) --------------------------------------------------
+for v, k in (("7.4", "rd74"), ("8.2", "rd82")):
+    claim(f"RD-{v}-CFG-PROTECTED-MODE", "redis", v, "protected-mode config exists with default 1 (on)", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'createBoolConfig\("protected-mode"[^)]*, 1,')], "network")
+    claim(f"RD-{v}-CFG-REQUIREPASS-SENSITIVE", "redis", v, "requirepass config is flagged SENSITIVE_CONFIG", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'SENSITIVE_CONFIG[^)]*server\.requirepass|\"requirepass\"[^)]*SENSITIVE_CONFIG')], "authentication")
+    claim(f"RD-{v}-CFG-ENABLE-PROTECTED-CONFIGS", "redis", v, "enable-protected-configs config exists defaulting to no", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("enable-protected-configs"[^)]*PROTECTED_ACTION_ALLOWED_NO')], "privileges")
+    claim(f"RD-{v}-CFG-ENABLE-DEBUG", "redis", v, "enable-debug-command config exists defaulting to no", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("enable-debug-command"[^)]*PROTECTED_ACTION_ALLOWED_NO')], "privileges")
+    claim(f"RD-{v}-CFG-ENABLE-MODULE", "redis", v, "enable-module-command config exists defaulting to no", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("enable-module-command"[^)]*PROTECTED_ACTION_ALLOWED_NO')], "privileges")
+    claim(f"RD-{v}-CFG-TLS-AUTH-CLIENTS", "redis", v, "tls-auth-clients config exists defaulting to yes", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("tls-auth-clients"[^)]*TLS_CLIENT_AUTH_YES')], "tls")
+    claim(f"RD-{v}-ACL-DANGEROUS", "redis", v, "ACL danger category exists for command classification", ["https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/"], [grep(GH(k, "src/acl.c"), r'"dangerous",\s*ACL_CATEGORY_DANGEROUS')], "privileges")
+    claim(f"RD-{v}-INFO-VERSION", "redis", v, "INFO server section reports redis_version", ["https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/"], [grep(GH(k, "src/server.c"), r'"redis_version:%s')], "lifecycle")
+
+for cyc, date in (("6.2", "2027-04-01"), ("7.2", "2029-12-01"), ("7.4", "2029-12-01"), ("8.0", "2026-12-01"), ("8.2", "2030-09-01"), ("8.4", "2026-08-10"), ("8.6", "2026-11-25"), ("8.8", "2027-01-29")):
+    claim(f"LIFE-REDIS-{cyc}", "redis", cyc, f"Redis {cyc} EOL {date} (official version-management policy)", ["https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/"], [jeol("eol/redis", cyc)], "lifecycle", note="Third-party aggregator; cross-check against Redis Open Source version management page.")
+
+# ---- Valkey 7.2 / 8.0 / 8.1 (M6b) -------------------------------------------
+for v, k in (("7.2", "vk72"), ("8.0", "vk80"), ("8.1", "vk81")):
+    claim(f"VK-{v}-CFG-PROTECTED-MODE", "valkey", v, "protected-mode config exists with default 1 (on)", ["https://valkey.io/topics/config-file/"], [grep(GH(k, "src/config.c"), r'createBoolConfig\("protected-mode"[^)]*, 1,')], "network")
+    claim(f"VK-{v}-CFG-ENABLE-PROTECTED", "valkey", v, "enable-protected-configs config exists defaulting to no", ["https://valkey.io/topics/config-file/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("enable-protected-configs"[^)]*PROTECTED_ACTION_ALLOWED_NO')], "privileges")
+    claim(f"VK-{v}-CFG-ENABLE-DEBUG", "valkey", v, "enable-debug-command config exists defaulting to no", ["https://valkey.io/topics/config-file/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("enable-debug-command"[^)]*PROTECTED_ACTION_ALLOWED_NO')], "privileges")
+    claim(f"VK-{v}-CFG-TLS-AUTH-CLIENTS", "valkey", v, "tls-auth-clients config exists defaulting to yes", ["https://valkey.io/topics/config-file/"], [grep(GH(k, "src/config.c"), r'createEnumConfig\("tls-auth-clients"[^)]*TLS_CLIENT_AUTH_YES')], "tls")
+    claim(f"VK-{v}-INFO-VERSION", "valkey", v, "INFO server section reports valkey_version", ["https://valkey.io/topics/releases/"], [grep(GH(k, "src/server.c"), r'"valkey_version:%s')], "lifecycle")
+
+for cyc, md, sd in (("7.2", "2027-04-16", "2029-04-16"), ("8.0", "2027-09-15", "2027-09-15"), ("8.1", "2028-03-31", "2030-03-31"), ("9.0", "2028-10-21", "2028-10-21"), ("9.1", "2029-05-19", "2031-05-19"), ("9.2", "2029-11-19", "2031-11-19")):
+    claim(f"LIFE-VALKEY-{cyc}", "valkey", cyc, f"Valkey {cyc} maintenance ends {md}, extended security ends {sd} (official releases policy)", ["https://valkey.io/topics/releases/"], [jeol("eol/valkey", cyc)], "lifecycle", note="Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.")
 
 
 # ---------------------------------------------------------------- evaluator

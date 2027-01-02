@@ -1,8 +1,8 @@
 # Phase 1 verification ledger
 
-Generated 2027-01-01 by `scripts/verify-ledger/verify.py`. Re-run it to refresh; it never guesses.
+Generated 2027-01-02 by `scripts/verify-ledger/verify.py`. Re-run it to refresh; it never guesses.
 
-**303 verified · 0 failed · 0 unavailable** (of 303 claims).
+**364 verified · 0 failed · 0 unavailable** (of 364 claims).
 
 How to read this:
 
@@ -26,6 +26,13 @@ Source commits:
 - `md118`: `MariaDB/server` @ `c9da21c7d793ac5adefe38f701c68ee225355ea6` (branch `11.8`)
 - `md123`: `MariaDB/server` @ `b9893a8f916631bd985885ecbfcc6fb8f0e94a8c` (branch `12.3`)
 - `px30`: `sysown/proxysql` @ `663aed3cc86c06f29264ead28c62826cb1dc7777` (branch `v3.0`)
+- `mo70`: `mongodb/mongo` @ `5204e0a2d4aeee64198d1d4bd3d3aa75a5da0ef8` (branch `v7.0`)
+- `mo80`: `mongodb/mongo` @ `7cd3fbfe01146a5eb3f6fa86069db89497e33e8e` (branch `v8.0`)
+- `rd74`: `redis/redis` @ `b1f779618beaead299b90b0b6fde7ae2f8f5a805` (branch `7.4`)
+- `rd82`: `redis/redis` @ `d6ff6d432e3d8bdbf53c4fbd56d9a401f9f27e82` (branch `8.2`)
+- `vk72`: `valkey-io/valkey` @ `34feff7af17a7b40341fd55c50578127da37d2f9` (branch `7.2`)
+- `vk80`: `valkey-io/valkey` @ `608375385d9c92fc46ceee88ed0c0ed9127aa777` (branch `8.0`)
+- `vk81`: `valkey-io/valkey` @ `24276984103ce0a72b004a71d921a53553adbc9d` (branch `8.1`)
 
 | ID | Claim | Status | Primary source / manual | Evidence |
 |---|---|---|---|---|
@@ -332,6 +339,67 @@ Source commits:
 | PX-3X-T-MAIN-GLOBAL_VARIABLES | main.global_variables holds admin/mysql variables (admin credentials, ifaces, monitor credentials) | VERIFIED | <https://proxysql.com/documentation/the-admin-schemas/> | global=false; bool dump_global_variables=false; bool runtime_scheduler=false; bool runtime_restapi_routes=false; boo |
 | PX-3X-T-MAIN-MYSQL_USERS | main.mysql_users holds frontend users including password columns | VERIFIED | <https://proxysql.com/documentation/the-admin-schemas/> | ult* proxysql_plugin_get_mysql_users_snapshot() { return GloAdmin ? GloAdmin->get_mysql_users_snapshot() : nullptr; |
 | PX-3X-T-STATS-MYSQL-GLOBAL | stats.stats_mysql_global holds proxy runtime counters | VERIFIED | <https://proxysql.com/documentation/the-admin-schemas/stats/> | ors_reset = false; bool stats_mysql_global=false; bool stats_memory_metrics=false; bool stats_mysql_commands_counters=fa |
+| MO-7.0-PARAM-AUTHMECHS | security.authenticationMechanisms server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | {gte: 5000} configs: "security.authenticationMechanisms": description: "List of supported authentication mechanisms. Default is SCRA |
+| MO-7.0-PARAM-JAVASCRIPT | security.javascriptEnabled YAML config option is defined (not a setParameter) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
+| MO-7.0-PARAM-LOCALHOST-BYPASS | security.enableLocalhostAuthBypass server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: yaml 'security.enableLocalhostAuthBypass': description: 'TODO' arg_vartype: String source: yaml |
+| MO-7.0-CMD-GETCMDLINEOPTS | getCmdLineOpts command is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/> | api_version: "" command_name: getCmdLineOpts namespace: ignored cpp_name: GetCmdLineOptsCommand repl |
+| MO-7.0-USER-SHOWCREDS-FLAG | usersInfo supports showCredentials:false (credentials never returned) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/usersInfo/> | fault: false showCredentials: description: >- Set the field to true to di |
+| MO-7.0-ROLE-CLUSTERMONITOR | builtin clusterMonitor role includes getParameter, serverStatus, hostInfo, getCmdLineOpts cluster actions | VERIFIED | <https://www.mongodb.com/docs/manual/reference/built-in-roles/#clusterMonitor> | *dbAdminRoleActions clusterMonitor: adminOnly: true roles: - role: read d |
+| MO-8.0-PARAM-AUTHMECHS | security.authenticationMechanisms server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | edact: false configs: "security.authenticationMechanisms": description: "List of supported authentication mechanisms. Default is SCRA |
+| MO-8.0-PARAM-JAVASCRIPT | security.javascriptEnabled YAML config option is defined (not a setParameter) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: [ cli, ini ] 'security.javascriptEnabled': description: 'Enable javascript execution' arg_vartype: Bool |
+| MO-8.0-PARAM-LOCALHOST-BYPASS | security.enableLocalhostAuthBypass server parameter is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/parameters/> | source: yaml 'security.enableLocalhostAuthBypass': description: 'TODO' arg_vartype: String source: yaml |
+| MO-8.0-CMD-GETCMDLINEOPTS | getCmdLineOpts command is defined | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/getCmdLineOpts/> | api_version: "" command_name: getCmdLineOpts namespace: ignored cpp_name: GetCmdLineOptsCommand repl |
+| MO-8.0-USER-SHOWCREDS-FLAG | usersInfo supports showCredentials:false (credentials never returned) | VERIFIED | <https://www.mongodb.com/docs/manual/reference/command/usersInfo/> | fault: false showCredentials: description: >- Set the field to true to di |
+| MO-8.0-ROLE-CLUSTERMONITOR | builtin clusterMonitor role includes getParameter, serverStatus, hostInfo, getCmdLineOpts cluster actions | VERIFIED | <https://www.mongodb.com/docs/manual/reference/built-in-roles/#clusterMonitor> | *dbAdminRoleActions clusterMonitor: adminOnly: true roles: - role: read d |
+| LIFE-MONGODB-6.0 | MongoDB 6.0 EOL 2025-07-31 (official lifecycle schedule) | VERIFIED | <https://www.mongodb.com/legal/support-policy/lifecycles> | cycle 6.0: eol=2025-07-31 (latest 6.0.30, releaseDate=2022-07-31) |
+| LIFE-MONGODB-7.0 | MongoDB 7.0 EOL 2027-08-31 (official lifecycle schedule) | VERIFIED | <https://www.mongodb.com/legal/support-policy/lifecycles> | cycle 7.0: eol=2027-08-31 (latest 7.0.50, releaseDate=2023-08-31) |
+| LIFE-MONGODB-8.0 | MongoDB 8.0 EOL 2029-10-31 (official lifecycle schedule) | VERIFIED | <https://www.mongodb.com/legal/support-policy/lifecycles> | cycle 8.0: eol=2029-10-31 (latest 8.0.40, releaseDate=2024-10-31) |
+| LIFE-MONGODB-9.0 | MongoDB 9.0 EOL 2031-10-31 (official lifecycle schedule) | VERIFIED | <https://www.mongodb.com/legal/support-policy/lifecycles> | cycle 9.0: eol=2031-10-31 (latest 9.0.9, releaseDate=2026-09-30) |
+| RD-7.4-CFG-PROTECTED-MODE | protected-mode config exists with default 1 (on) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | ogo, 0, NULL, NULL), createBoolConfig("protected-mode", NULL, MODIFIABLE_CONFIG, server.protected_mode, 1, NULL, NULL), createBoolConfig("rdbcompression", NULL, MODIFIABLE_CONFIG, se |
+| RD-7.4-CFG-REQUIREPASS-SENSITIVE | requirepass config is flagged SENSITIVE_CONFIG | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | LL), createSDSConfig("requirepass", NULL, MODIFIABLE_CONFIG \| SENSITIVE_CONFIG, EMPTY_STRING_IS_NULL, server.requirepass, NULL, NULL, updateRequirePass), |
+| RD-7.4-CFG-ENABLE-PROTECTED-CONFIGS | enable-protected-configs config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | UMP_NO, NULL, NULL), createEnumConfig("enable-protected-configs", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_protected_configs, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), cr |
+| RD-7.4-CFG-ENABLE-DEBUG | enable-debug-command config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | WED_NO, NULL, NULL), createEnumConfig("enable-debug-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_debug_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumConf |
+| RD-7.4-CFG-ENABLE-MODULE | enable-module-command config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | WED_NO, NULL, NULL), createEnumConfig("enable-module-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_module_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumCo |
+| RD-7.4-CFG-TLS-AUTH-CLIENTS | tls-auth-clients config exists defaulting to yes | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | NULL, applyTlsCfg), createEnumConfig("tls-auth-clients", NULL, MODIFIABLE_CONFIG, tls_auth_clients_enum, server.tls_auth_clients, TLS_CLIENT_AUTH_YES, NULL, NULL), createBoolConfig("tls-pref |
+| RD-7.4-ACL-DANGEROUS | ACL danger category exists for command classification | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/> | CATEGORY_BLOCKING}, {"dangerous", ACL_CATEGORY_DANGEROUS}, {"connection", ACL_CATEGORY_CONNECTION}, {"transaction", ACL_CATEGORY |
+| RD-7.4-INFO-VERSION | INFO server section reports redis_version | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/> | \n" FMTARGS( "redis_version:%s\r\n", REDIS_VERSION, "redis_git_sha1:%s\r\n", redisGitSHA1(), |
+| RD-8.2-CFG-PROTECTED-MODE | protected-mode config exists with default 1 (on) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | ogo, 0, NULL, NULL), createBoolConfig("protected-mode", NULL, MODIFIABLE_CONFIG, server.protected_mode, 1, NULL, NULL), createBoolConfig("rdbcompression", NULL, MODIFIABLE_CONFIG, se |
+| RD-8.2-CFG-REQUIREPASS-SENSITIVE | requirepass config is flagged SENSITIVE_CONFIG | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | LL), createSDSConfig("requirepass", NULL, MODIFIABLE_CONFIG \| SENSITIVE_CONFIG, EMPTY_STRING_IS_NULL, server.requirepass, NULL, NULL, updateRequirePass), |
+| RD-8.2-CFG-ENABLE-PROTECTED-CONFIGS | enable-protected-configs config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | UMP_NO, NULL, NULL), createEnumConfig("enable-protected-configs", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_protected_configs, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), cr |
+| RD-8.2-CFG-ENABLE-DEBUG | enable-debug-command config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | WED_NO, NULL, NULL), createEnumConfig("enable-debug-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_debug_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumConf |
+| RD-8.2-CFG-ENABLE-MODULE | enable-module-command config exists defaulting to no | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | WED_NO, NULL, NULL), createEnumConfig("enable-module-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_module_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumCo |
+| RD-8.2-CFG-TLS-AUTH-CLIENTS | tls-auth-clients config exists defaulting to yes | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/> | NULL, applyTlsCfg), createEnumConfig("tls-auth-clients", NULL, MODIFIABLE_CONFIG, tls_auth_clients_enum, server.tls_auth_clients, TLS_CLIENT_AUTH_YES, NULL, NULL), createBoolConfig("tls-pref |
+| RD-8.2-ACL-DANGEROUS | ACL danger category exists for command classification | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/security/acl/> | CATEGORY_BLOCKING}, {"dangerous", ACL_CATEGORY_DANGEROUS}, {"connection", ACL_CATEGORY_CONNECTION}, {"transaction", ACL_CATEGORY |
+| RD-8.2-INFO-VERSION | INFO server section reports redis_version | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/optimization/> | \n" FMTARGS( "redis_version:%s\r\n", REDIS_VERSION, "redis_git_sha1:%s\r\n", redisGitSHA1(), |
+| LIFE-REDIS-6.2 | Redis 6.2 EOL 2027-04-01 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 6.2: eol=2027-04-01 (latest 6.2.24, releaseDate=2021-02-22) |
+| LIFE-REDIS-7.2 | Redis 7.2 EOL 2029-12-01 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 7.2: eol=2029-12-01 (latest 7.2.17, releaseDate=2023-08-15) |
+| LIFE-REDIS-7.4 | Redis 7.4 EOL 2029-12-01 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 7.4: eol=2029-12-01 (latest 7.4.12, releaseDate=2024-07-29) |
+| LIFE-REDIS-8.0 | Redis 8.0 EOL 2026-12-01 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 8.0: eol=2026-12-01 (latest 8.0.6, releaseDate=2025-05-02) |
+| LIFE-REDIS-8.2 | Redis 8.2 EOL 2030-09-01 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 8.2: eol=2030-09-01 (latest 8.2.13, releaseDate=2025-08-04) |
+| LIFE-REDIS-8.4 | Redis 8.4 EOL 2026-08-10 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 8.4: eol=2026-08-10 (latest 8.4.10, releaseDate=2025-11-18) |
+| LIFE-REDIS-8.6 | Redis 8.6 EOL 2026-11-25 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 8.6: eol=2026-11-25 (latest 8.6.10, releaseDate=2026-02-11) |
+| LIFE-REDIS-8.8 | Redis 8.8 EOL 2027-01-29 (official version-management policy) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/> | cycle 8.8: eol=2027-01-29 (latest 8.8.6, releaseDate=2026-05-25) |
+| VK-7.2-CFG-PROTECTED-MODE | protected-mode config exists with default 1 (on) | VERIFIED | <https://valkey.io/topics/config-file/> | ogo, 0, NULL, NULL), createBoolConfig("protected-mode", NULL, MODIFIABLE_CONFIG, server.protected_mode, 1, NULL, NULL), createBoolConfig("rdbcompression", NULL, MODIFIABLE_CONFIG, se |
+| VK-7.2-CFG-ENABLE-PROTECTED | enable-protected-configs config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | ult, 0, NULL, NULL), createEnumConfig("enable-protected-configs", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_protected_configs, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), cr |
+| VK-7.2-CFG-ENABLE-DEBUG | enable-debug-command config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | WED_NO, NULL, NULL), createEnumConfig("enable-debug-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_debug_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumConf |
+| VK-7.2-CFG-TLS-AUTH-CLIENTS | tls-auth-clients config exists defaulting to yes | VERIFIED | <https://valkey.io/topics/config-file/> | NULL, applyTlsCfg), createEnumConfig("tls-auth-clients", NULL, MODIFIABLE_CONFIG, tls_auth_clients_enum, server.tls_auth_clients, TLS_CLIENT_AUTH_YES, NULL, NULL), createBoolConfig("tls-pref |
+| VK-7.2-INFO-VERSION | INFO server section reports valkey_version | VERIFIED | <https://valkey.io/topics/releases/> | name:%s\r\n" "valkey_version:%s\r\n" "redis_git_sha1:%s\r\n" "redis_git_dirty:%i\r\n" |
+| VK-8.0-CFG-PROTECTED-MODE | protected-mode config exists with default 1 (on) | VERIFIED | <https://valkey.io/topics/config-file/> | ogo, 0, NULL, NULL), createBoolConfig("protected-mode", NULL, MODIFIABLE_CONFIG, server.protected_mode, 1, NULL, NULL), createBoolConfig("rdbcompression", NULL, MODIFIABLE_CONFIG, se |
+| VK-8.0-CFG-ENABLE-PROTECTED | enable-protected-configs config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | ult, 0, NULL, NULL), createEnumConfig("enable-protected-configs", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_protected_configs, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), cr |
+| VK-8.0-CFG-ENABLE-DEBUG | enable-debug-command config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | WED_NO, NULL, NULL), createEnumConfig("enable-debug-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_debug_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumConf |
+| VK-8.0-CFG-TLS-AUTH-CLIENTS | tls-auth-clients config exists defaulting to yes | VERIFIED | <https://valkey.io/topics/config-file/> | NULL, applyTlsCfg), createEnumConfig("tls-auth-clients", NULL, MODIFIABLE_CONFIG, tls_auth_clients_enum, server.tls_auth_clients, TLS_CLIENT_AUTH_YES, NULL, NULL), createBoolConfig("tls-pref |
+| VK-8.0-INFO-VERSION | INFO server section reports valkey_version | VERIFIED | <https://valkey.io/topics/releases/> | SERVER_NAME, "valkey_version:%s\r\n", VALKEY_VERSION, "redis_git_sha1:%s\r\n", serverGitSHA1(), |
+| VK-8.1-CFG-PROTECTED-MODE | protected-mode config exists with default 1 (on) | VERIFIED | <https://valkey.io/topics/config-file/> | ogo, 0, NULL, NULL), createBoolConfig("protected-mode", NULL, MODIFIABLE_CONFIG, server.protected_mode, 1, NULL, NULL), createBoolConfig("rdbcompression", NULL, MODIFIABLE_CONFIG, se |
+| VK-8.1-CFG-ENABLE-PROTECTED | enable-protected-configs config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | ult, 0, NULL, NULL), createEnumConfig("enable-protected-configs", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_protected_configs, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), cr |
+| VK-8.1-CFG-ENABLE-DEBUG | enable-debug-command config exists defaulting to no | VERIFIED | <https://valkey.io/topics/config-file/> | WED_NO, NULL, NULL), createEnumConfig("enable-debug-command", NULL, IMMUTABLE_CONFIG, protected_action_enum, server.enable_debug_cmd, PROTECTED_ACTION_ALLOWED_NO, NULL, NULL), createEnumConf |
+| VK-8.1-CFG-TLS-AUTH-CLIENTS | tls-auth-clients config exists defaulting to yes | VERIFIED | <https://valkey.io/topics/config-file/> | NULL, applyTlsCfg), createEnumConfig("tls-auth-clients", NULL, MODIFIABLE_CONFIG, tls_auth_clients_enum, server.tls_auth_clients, TLS_CLIENT_AUTH_YES, NULL, NULL), createBoolConfig("tls-pref |
+| VK-8.1-INFO-VERSION | INFO server section reports valkey_version | VERIFIED | <https://valkey.io/topics/releases/> | ER_NAME, "valkey_version:%s\r\n", VALKEY_VERSION, "valkey_release_stage:%s\r\n", VALKEY_REL |
+| LIFE-VALKEY-7.2 | Valkey 7.2 maintenance ends 2027-04-16, extended security ends 2029-04-16 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 7.2: eol=2029-04-16 (latest 7.2.17, releaseDate=2024-04-16) |
+| LIFE-VALKEY-8.0 | Valkey 8.0 maintenance ends 2027-09-15, extended security ends 2027-09-15 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 8.0: eol=2027-09-15 (latest 8.0.14, releaseDate=2024-09-15) |
+| LIFE-VALKEY-8.1 | Valkey 8.1 maintenance ends 2028-03-31, extended security ends 2030-03-31 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 8.1: eol=2030-03-31 (latest 8.1.13, releaseDate=2025-03-31) |
+| LIFE-VALKEY-9.0 | Valkey 9.0 maintenance ends 2028-10-21, extended security ends 2028-10-21 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.0: eol=2028-10-21 (latest 9.0.9, releaseDate=2025-10-21) |
+| LIFE-VALKEY-9.1 | Valkey 9.1 maintenance ends 2029-05-19, extended security ends 2031-05-19 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.1: eol=2031-05-19 (latest 9.1.5, releaseDate=2026-05-19) |
+| LIFE-VALKEY-9.2 | Valkey 9.2 maintenance ends 2029-11-19, extended security ends 2031-11-19 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.2: eol=2031-11-19 (latest 9.2.2, releaseDate=2026-11-19) |
 
 ## Notes
 
@@ -351,3 +419,25 @@ Source commits:
 - **LIFE-MARIADB-11.4**: Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).
 - **LIFE-MARIADB-11.8**: Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).
 - **LIFE-MARIADB-12.3**: Third-party aggregator; cross-check against MariaDB Foundation maintenance policy (mariadb.org).
+- **MO-7.0-USER-SHOWCREDS-FLAG**: M6b sends showCredentials:false and showCustomData:false and strips any credential fields at collection time regardless.
+- **MO-7.0-ROLE-CLUSTERMONITOR**: M6b grants a narrower custom role with the same cluster actions minus database stats actions.
+- **MO-8.0-USER-SHOWCREDS-FLAG**: M6b sends showCredentials:false and showCustomData:false and strips any credential fields at collection time regardless.
+- **MO-8.0-ROLE-CLUSTERMONITOR**: M6b grants a narrower custom role with the same cluster actions minus database stats actions.
+- **LIFE-MONGODB-6.0**: Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.
+- **LIFE-MONGODB-7.0**: Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.
+- **LIFE-MONGODB-8.0**: Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.
+- **LIFE-MONGODB-9.0**: Third-party aggregator; cross-check against MongoDB Software Lifecycle Schedules.
+- **LIFE-REDIS-6.2**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-7.2**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-7.4**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-8.0**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-8.2**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-8.4**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-8.6**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-REDIS-8.8**: Third-party aggregator; cross-check against Redis Open Source version management page.
+- **LIFE-VALKEY-7.2**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **LIFE-VALKEY-8.0**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **LIFE-VALKEY-8.1**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **LIFE-VALKEY-9.0**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **LIFE-VALKEY-9.1**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **LIFE-VALKEY-9.2**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
