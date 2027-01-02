@@ -114,7 +114,7 @@
     - Value
   expected:
     eq: 'set'
-  rationale: Without sentinel-user, Sentinel authenticates to peer Sentinels as the default user (or falls back to requirepass), coupling peer credentials to the default account instead of a dedicated least-privilege identity (projected to a set/unset boolean at collection time).
+  rationale: Without sentinel-user, Sentinel authenticates to peer Sentinels as the default user (or falls back to requirepass), coupling peer credentials to the default account instead of a dedicated least-privilege identity (projected to a set/unset boolean at collection time). In default mode this reports MANUAL — Redis ACL cannot grant SENTINEL CONFIG GET without CONFIG SET, so only the full-mode admin tier can evaluate it.
   remediation: Create a dedicated ACL user for Sentinel-to-Sentinel traffic on every Sentinel (for example sentinel_peer with only PING/INFO/hello-publish/SENTINEL read commands) and set sentinel sentinel-user plus sentinel sentinel-pass consistently on all of them.
   evidence:
   - Variable_name
@@ -153,7 +153,7 @@
     - Value
   expected:
     eq: 'set'
-  rationale: sentinel-user without sentinel-pass leaves Sentinel unable to authenticate to protected peer Sentinels (or silently degrades to passwordless/default auth); the password itself is projected to a set/unset boolean and never stored (projected boolean at collection time). Per-master credentials presented to data nodes (sentinel auth-pass/auth-user) are not exposed by SENTINEL MASTERS or SENTINEL CONFIG GET and cannot be audited read-only.
+  rationale: sentinel-user without sentinel-pass leaves Sentinel unable to authenticate to protected peer Sentinels (or silently degrades to passwordless/default auth); the password itself is projected to a set/unset boolean and never stored (projected boolean at collection time). Per-master credentials presented to data nodes (sentinel auth-pass/auth-user) are not exposed by SENTINEL MASTERS or SENTINEL CONFIG GET and cannot be audited read-only. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
   remediation: Set sentinel sentinel-pass to the dedicated peer user's password consistently on every Sentinel in the deployment.
   evidence:
   - Variable_name
@@ -274,7 +274,7 @@
     - Value
   expected:
     eq: 'no'
-  rationale: resolve-hostnames=yes makes Sentinel resolve and trust DNS names for masters/replicas/sentinels, expanding the attack surface to DNS spoofing/rebinding and making announced topology depend on resolver behavior.
+  rationale: resolve-hostnames=yes makes Sentinel resolve and trust DNS names for masters/replicas/sentinels, expanding the attack surface to DNS spoofing/rebinding and making announced topology depend on resolver behavior. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
   remediation: Keep resolve-hostnames=no and use explicit IPs (or announce-ip) for topology; only enable it when name-based discovery is a deliberate, controlled design choice.
   evidence:
   - Variable_name
@@ -313,7 +313,7 @@
     - Value
   expected:
     eq: 'no'
-  rationale: announce-hostnames=yes advertises hostnames instead of IPs to clients and peers, leaking internal naming and coupling failover correctness to DNS resolution.
+  rationale: announce-hostnames=yes advertises hostnames instead of IPs to clients and peers, leaking internal naming and coupling failover correctness to DNS resolution. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
   remediation: Keep announce-hostnames=no; announce explicit IPs with announce-ip where NAT or multi-homing requires it.
   evidence:
   - Variable_name

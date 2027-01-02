@@ -181,7 +181,7 @@ func hasDenied(denied []string, want string) bool {
 // "-sentinel|config|set" denial (see hasDangerousGrants); the DSL token
 // "sentinel|config|get" is also accepted for forward compatibility with
 // servers whose ACL LIST normalizes the pair that way.
-func allowedScannerCommand(cmd string, denied []string) bool {
+func allowedScannerCommand(cmd string, denied []string, fullMode bool) bool {
 	switch cmd {
 	case "ping", "hello", "auth", "info", "config|get",
 		"acl|list", "acl|getuser", "acl|whoami",
@@ -191,7 +191,13 @@ func allowedScannerCommand(cmd string, denied []string) bool {
 		"sentinel|config|get":
 		return true
 	case "sentinel|config":
-		return hasDenied(denied, "sentinel|config|set")
+		// Redis ACL supports one pipe level only, so SENTINEL CONFIG GET
+		// cannot be separated from SENTINEL CONFIG SET by ACL. Default
+		// mode therefore rejects sentinel|config outright (the
+		// SENTINEL CONFIG GET checks degrade to MANUAL). Full (admin
+		// tier) mode explicitly permits it. The paired-denial form is
+		// also accepted should a future server honor it.
+		return fullMode || hasDenied(denied, "sentinel|config|set")
 	}
 	return false
 }

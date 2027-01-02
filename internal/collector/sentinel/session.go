@@ -88,7 +88,7 @@ func (s *session) SelfCheck(ctx context.Context) error {
 		return fmt.Errorf("scanner account %q has %d key pattern(s); M6c requires zero keyspace access", entry.User, entry.KeyPatterns)
 	}
 	for _, cmd := range entry.Commands {
-		if !allowedScannerCommand(cmd, entry.DeniedCommands) {
+		if !allowedScannerCommand(cmd, entry.DeniedCommands, s.target.Mode == core.ModeFull) {
 			return fmt.Errorf("scanner account %q is granted disallowed command %q", entry.User, cmd)
 		}
 	}

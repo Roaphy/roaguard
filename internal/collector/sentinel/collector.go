@@ -9,8 +9,10 @@
 //
 // Security model: the scanner account is a restricted Sentinel ACL user
 // with no key patterns and only read-only commands. SENTINEL SET,
-// SENTINEL CONFIG SET, FAILOVER, RESET, MONITOR and REMOVE are all
-// rejected by SelfCheck. Sensitive values (sentinel-pass, master
+// FAILOVER, RESET, MONITOR and REMOVE are always rejected by SelfCheck,
+// as is SENTINEL CONFIG (which ACL cannot separate into GET-only) in
+// default mode; full mode is the documented admin-tier exception for
+// CONFIG. Sensitive values (sentinel-pass, master
 // auth-pass/auth-user) are reduced to set/unset booleans in memory and the
 // raw values never leave the collector.
 package sentinel

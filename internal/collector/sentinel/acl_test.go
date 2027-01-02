@@ -44,18 +44,26 @@ func TestDefaultPort(t *testing.T) {
 }
 
 func TestParseACLEntryRestrictedSentinelScanner(t *testing.T) {
-	line := "user roaguard_scan on #abc123hash +ping +hello +info +config|get +acl|list +acl|getuser +acl|whoami +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name +sentinel|config -sentinel|config|set resetkeys -@all"
+	line := "user roaguard_scan on #abc123hash +ping +hello +info +config|get +acl|list +acl|getuser +acl|whoami +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name resetkeys -@all"
 	e := parseACLEntry(line)
 	if e.User != "roaguard_scan" || !e.On || e.NoPass || !e.HasPassword || e.KeyPatterns != 0 || e.DangerousGrants {
 		t.Fatalf("restricted entry misparsed: %+v", e)
 	}
-	if !hasDenied(e.DeniedCommands, "sentinel|config|set") {
-		t.Fatalf("paired denial not parsed: %+v", e)
-	}
 	for _, cmd := range e.Commands {
-		if !allowedScannerCommand(cmd, e.DeniedCommands) {
+		if !allowedScannerCommand(cmd, e.DeniedCommands, false) {
 			t.Fatalf("scanner command %q not in allowlist", cmd)
 		}
+	}
+	// sentinel|config: rejected in default mode, permitted only as the
+	// full-mode admin-tier exception or with the paired denial.
+	if allowedScannerCommand("sentinel|config", nil, false) {
+		t.Fatal("sentinel|config wrongly allowed in default mode")
+	}
+	if !allowedScannerCommand("sentinel|config", nil, true) {
+		t.Fatal("sentinel|config should be allowed in full mode")
+	}
+	if !allowedScannerCommand("sentinel|config", []string{"sentinel|config|set"}, false) {
+		t.Fatal("sentinel|config with paired denial should be allowed")
 	}
 	if row := e.row(); row["has_password"] != "true" || row["dangerous_grants"] != "false" || row["key_patterns"] != "0" {
 		t.Fatalf("row projection wrong: %v", row)
@@ -83,7 +91,7 @@ func TestParseACLEntryDangerousSentinelGrants(t *testing.T) {
 			if cmd == "ping" {
 				continue
 			}
-			if allowedScannerCommand(cmd, e.DeniedCommands) {
+			if allowedScannerCommand(cmd, e.DeniedCommands, false) {
 				t.Fatalf("dangerous command %q wrongly allowed (line %q)", cmd, line)
 			}
 		}
