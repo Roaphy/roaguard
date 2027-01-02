@@ -147,11 +147,12 @@ verify_grants_pipe() {
     | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 2>&1 || true)
   echo "filtered pipe output:"
   printf '%s\n' "$filtered_out" | head -10
-  if printf '%s' "$filtered_out" | grep -q "unknown command '#'"; then
+  if grep -q "unknown command '#'" <<<"$filtered_out"; then
     echo "FAIL: redis-cli rejected '#' comment lines in filtered grants pipe" >&2
     exit 1
   fi
-  if ! docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 ACL LIST 2>&1 | grep -q "user roaguard_scan"; then
+  local acl_list
+  if ! acl_list="$(docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 ACL LIST 2>&1)" || ! grep -q "user roaguard_scan" <<<"$acl_list"; then
     echo "FAIL: roaguard_scan not created by filtered grants pipe on $service" >&2
     exit 1
   fi
