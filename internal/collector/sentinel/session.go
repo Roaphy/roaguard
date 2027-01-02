@@ -45,17 +45,23 @@ func (s *session) ctx(ctx context.Context) (context.Context, context.CancelFunc)
 	return context.WithTimeout(ctx, s.queryTimeout)
 }
 
-// Fingerprint reads INFO server: a Sentinel port reports redis_mode
-// "sentinel" with redis_version (Redis) or valkey_version (Valkey). The
-// flavor must be redis or valkey; anything else means the target is not a
-// Sentinel process (for example a data node was targeted by mistake).
+// Fingerprint reads INFO server: a Sentinel port reports mode "sentinel"
+// with redis_version (Redis) or valkey_version (Valkey). Redis uses the
+// redis_mode field; Valkey uses server_mode unless extended Redis
+// compatibility is enabled (then redis_mode). Anything else means the
+// target is not a Sentinel process (for example a data node was targeted
+// by mistake).
 func (s *session) Fingerprint(ctx context.Context) (collector.Fingerprint, error) {
 	fields, err := s.infoFields(ctx, "server")
 	if err != nil {
 		return collector.Fingerprint{}, fmt.Errorf("fingerprint info: %w", err)
 	}
-	if !strings.EqualFold(fields["redis_mode"], "sentinel") {
-		return collector.Fingerprint{}, errors.New("server INFO does not report redis_mode=sentinel (not a Sentinel port?)")
+	mode := fields["redis_mode"]
+	if mode == "" {
+		mode = fields["server_mode"]
+	}
+	if !strings.EqualFold(mode, "sentinel") {
+		return collector.Fingerprint{}, errors.New("server INFO does not report sentinel mode (not a Sentinel port?)")
 	}
 	version := fields["redis_version"]
 	flavor := "redis"
