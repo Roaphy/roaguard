@@ -25,7 +25,7 @@ import (
 
 func TestServeValidationNonLoopbackRequiresTLS(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	code := runServeWith([]string{"--db", "x.db", "--allowlist", "a.yaml", "--listen", "0.0.0.0:8787"},
+	code := runServeWith([]string{"--db", "x.db", "--allowlist", "a.yaml", "--listen", "0.0.0.0:8766"},
 		&stdout, &stderr, func(ctx context.Context, sig ...os.Signal) (context.Context, context.CancelFunc) {
 			return context.Background(), func() {}
 		})
@@ -39,8 +39,8 @@ func TestServeValidationNonLoopbackRequiresTLS(t *testing.T) {
 
 func TestIsLoopbackListen(t *testing.T) {
 	for addr, want := range map[string]bool{
-		"127.0.0.1:8787": true, "127.0.0.5:8787": true, "[::1]:8787": true,
-		"localhost:8787": true, "0.0.0.0:8787": false, "192.168.1.10:8787": false,
+		"127.0.0.1:8766": true, "127.0.0.5:8766": true, "[::1]:8766": true,
+		"localhost:8766": true, "0.0.0.0:8766": false, "192.168.1.10:8766": false,
 	} {
 		if got := isLoopbackListen(addr); got != want {
 			t.Errorf("%s = %v, want %v", addr, got, want)

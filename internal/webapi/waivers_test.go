@@ -301,7 +301,7 @@ func TestEnginesMetaAndGrantsCoverM6aEngines(t *testing.T) {
 	for i, item := range meta.Engines {
 		byEngine[item.Engine] = i
 	}
-	for _, want := range []string{"mysql", "postgresql", "mariadb", "proxysql"} {
+	for _, want := range []string{"mysql", "postgresql", "mariadb", "proxysql", "mongodb", "redis", "valkey"} {
 		if _, ok := byEngine[want]; !ok {
 			t.Fatalf("meta engines missing %q: %+v", want, meta.Engines)
 		}
@@ -313,6 +313,15 @@ func TestEnginesMetaAndGrantsCoverM6aEngines(t *testing.T) {
 	proxysql := meta.Engines[byEngine["proxysql"]]
 	if proxysql.DefaultPort != 6032 || !strings.Contains(proxysql.ReadWriteCredentialWarning, "read-write credentials") {
 		t.Fatalf("proxysql meta = %+v", proxysql)
+	}
+	if got := meta.Engines[byEngine["mongodb"]].DefaultPort; got != 27017 {
+		t.Fatalf("mongodb default_port = %d, want 27017", got)
+	}
+	if got := meta.Engines[byEngine["redis"]].DefaultPort; got != 6379 {
+		t.Fatalf("redis default_port = %d, want 6379", got)
+	}
+	if got := meta.Engines[byEngine["valkey"]].DefaultPort; got != 6379 {
+		t.Fatalf("valkey default_port = %d, want 6379", got)
 	}
 	if mysql := meta.Engines[byEngine["mysql"]]; mysql.ReadWriteCredentialWarning != "" {
 		t.Fatalf("mysql unexpectedly has read-write warning: %q", mysql.ReadWriteCredentialWarning)
