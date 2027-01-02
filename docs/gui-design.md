@@ -33,7 +33,7 @@ before M5b application code starts.
 
 ## Shared invariants
 
-- Bind `127.0.0.1:8787` by default. Loopback means `127.0.0.0/8` or `::1`.
+- Bind `127.0.0.1:8766` by default. Loopback means `127.0.0.0/8` or `::1`.
   Any other bind address is refused unless **both** `--tls-cert` and
   `--tls-key` are supplied. TLS minimum is 1.2.
 - No CORS headers. The API and console are same-origin only. Mutating requests
@@ -55,7 +55,7 @@ before M5b application code starts.
 roaguard serve \
   --db roaguard.db \
   --allowlist allowlist.yaml \
-  [--listen 127.0.0.1:8787] \
+  [--listen 127.0.0.1:8766] \
   [--tls-cert server.crt --tls-key server.key] \
   [--secret-key-file /run/secrets/roaguard.key] \
   [--max-concurrent-targets 2] \
@@ -368,7 +368,7 @@ assets.
 
 All five gates are approved, with these binding amendments:
 
-1. Default listen `127.0.0.1:8787` and CLI flag names approved, with the
+1. Default listen `127.0.0.1:8766` and CLI flag names approved, with the
    loopback cookie fix in "Authentication and sessions" (`__Host-` only under
    TLS; plain `roaguard_session` without `Secure` on HTTP loopback).
 2. Single `admin` + hashed bearer tokens approved; PBKDF2-HMAC-SHA-256 pinned

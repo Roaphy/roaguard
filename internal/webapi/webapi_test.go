@@ -338,7 +338,7 @@ func TestSessionBootstrapRestoresCSRF(t *testing.T) {
 		t.Fatalf("mutation with bootstrapped CSRF status %d, want 201", resp.StatusCode)
 	}
 	// No CORS headers are ever emitted (same-origin only).
-	resp, _ = doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/auth/status", nil, map[string]string{"Origin": "http://127.0.0.1:8787"})
+	resp, _ = doJSON(t, env.client, "GET", env.ts.URL+"/api/v1/auth/status", nil, map[string]string{"Origin": "http://127.0.0.1:8766"})
 	if got := resp.Header.Get("Access-Control-Allow-Origin"); got != "" {
 		t.Fatalf("unexpected CORS header %q", got)
 	}

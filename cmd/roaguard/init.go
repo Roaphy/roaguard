@@ -24,7 +24,7 @@ allowed_ports:
   - 6032
   - 27017
   - 6379
-  - 6380
+  - 6379
 allow_loopback: true
 `
 
@@ -90,7 +90,7 @@ targets:
     engine: valkey
     flavor: valkey
     host: 127.0.0.1
-    port: 6380
+    port: 6379
     mode: default
     auth:
       username: roaguard_scan

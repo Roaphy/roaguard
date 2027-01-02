@@ -104,7 +104,7 @@ func runServeWith(args []string, stdout, stderr io.Writer, notify func(ctx conte
 	fs.SetOutput(stderr)
 	fs.StringVar(&opts.DBPath, "db", "", "SQLite database path (required)")
 	fs.StringVar(&opts.Allowlist, "allowlist", "", "admin-owned allowlist YAML/JSON file (required, read-only)")
-	fs.StringVar(&opts.Listen, "listen", "127.0.0.1:8787", "listen address")
+	fs.StringVar(&opts.Listen, "listen", "127.0.0.1:8766", "listen address")
 	fs.StringVar(&opts.TLSCert, "tls-cert", "", "TLS certificate file (required for non-loopback)")
 	fs.StringVar(&opts.TLSKey, "tls-key", "", "TLS private key file, mode 0600 (required for non-loopback)")
 	fs.StringVar(&opts.SecretKeyFile, "secret-key-file", "", "32-byte credential-encryption key file (0600); or ROAGUARD_SECRET_KEY_FILE / ROAGUARD_SECRET_KEY")
@@ -264,7 +264,7 @@ func runServeWith(args []string, stdout, stderr io.Writer, notify func(ctx conte
 func printServeUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "Usage:")
 	_, _ = fmt.Fprintln(w, "  roaguard serve --db FILE --allowlist FILE [options]")
-	_, _ = fmt.Fprintln(w, "  --listen ADDR                 Listen address (default 127.0.0.1:8787)")
+	_, _ = fmt.Fprintln(w, "  --listen ADDR                 Listen address (default 127.0.0.1:8766)")
 	_, _ = fmt.Fprintln(w, "  --tls-cert/--tls-key FILE     Required for non-loopback; key must be 0600")
 	_, _ = fmt.Fprintln(w, "  --secret-key-file FILE        32-byte credential key file (0600)")
 	_, _ = fmt.Fprintln(w, "  --max-concurrent-targets N    Bounded scan workers, 1-8 (default 2)")

@@ -28,15 +28,24 @@ audit.
 > catalog (40 ledger-backed checks) with PostgreSQL 15/17/18 default and Mode B
 > harness coverage. Milestone 4 adds self-contained HTML and SARIF 2.1.0
 > reporters, CLI `grants` and `init` helpers, `scan --format`, ldflags version
-> injection, and a nightly-only MySQL 8.0 harness target.
+> injection, and a nightly-only MySQL 8.0 harness target. Milestone 5 adds the loopback
+`roaguard serve` API (single-admin auth, encrypted vault credentials, SSE
+scan progress, report downloads) with an embedded React + Vite web console.
+Phase 2 (M6a/M6b) adds MariaDB, ProxySQL 3.x, MongoDB, and Redis/Valkey
+collectors, check catalogs, grants scripts, and hardened-vs-weak Docker
+harnesses for each engine.
 
 ## Scope
 
 - **Phase 1:** MySQL 8.0 / 8.4, Percona Server for MySQL 8.4, Percona XtraDB
   Cluster (PXC) 8.4, PostgreSQL 15–19
-- **Phase 2:** MariaDB, ProxySQL 3.x (dedicated collector wrapper with
-  `interpolateParams=true` and no MySQL session-init statements), MongoDB,
-  Redis / Valkey
+- **Phase 2:** MariaDB 10.11–12.3, ProxySQL 3.x (dedicated collector with
+  `interpolateParams=true` and no MySQL session-init statements, two-tier
+  stats/admin credentials), MongoDB 7.0/8.0, Redis 7.2/7.4/8.x,
+  Valkey 7.2/8.x/9.x
+- **Web console (M5):** loopback `roaguard serve` API on `127.0.0.1:8766`
+  with an embedded React + Vite console (posture dashboard, risk map,
+  targets, live scans, findings workbench, GRANT viewer, report downloads)
 - **Phase 3:** OpenSearch, ClickHouse, Cassandra
 
 ## Safety model at a glance
@@ -110,10 +119,35 @@ atomically with mode `0600` when `--report FILE` is set, or to stdout when it is
 omitted or `-`. HTML reports are self-contained with no external assets or
 scripts; SARIF output is 2.1.0. Both apply the same redaction rules as JSON.
 
-`roaguard grants` prints the embedded SQL scripts for `mysql`, `percona`, `pxc`,
-or `postgresql`, with `--mode default` (zero-DDL, recommended) or `--mode full`
-(opt-in Mode B). The MySQL 8.0 compatibility harness runs only in the nightly
-workflow (`.github/workflows/mysql80-nightly.yml`), not in pull-request CI.
+`roaguard grants` prints the embedded least-privilege setup scripts for
+`mysql`, `percona`, `pxc`, `postgresql`, `mariadb`, `proxysql`, `mongodb`,
+`redis`, and `valkey`, with `--mode default` (zero-DDL / least-privilege,
+recommended) or `--mode full` (opt-in Mode B). For ProxySQL, `full` uses
+read-write admin credentials and is explicitly warned about; Redis/Valkey
+scripts are restricted ACL users (no keyspace access). The MySQL 8.0
+compatibility harness runs only in the nightly workflow
+(`.github/workflows/mysql80-nightly.yml`), not in pull-request CI.
+
+## Web UI quickstart
+
+Build the release binary with the embedded console, then serve it:
+
+```bash
+make build-webui          # npm ci + Vite build, then go build -tags webui
+./bin/roaguard serve \
+  --db roaguard.db \
+  --allowlist config/allowlist.yaml
+# listening on 127.0.0.1:8766 (default)
+```
+
+Open <http://127.0.0.1:8766> in a browser. On first run with no admin
+account, `serve` prints a one-time setup token **once** to stderr (valid
+15 minutes); paste it into the console setup screen to create the single
+`admin` account, then log in. The console is same-origin only (no CORS),
+stores no secrets in `localStorage`, and keeps its CSRF token in memory
+only. A plain `go build` without `-tags webui` produces an API-only binary
+whose `version` output reports `ui=stub`; release binaries report
+`ui=embedded`.
 
 Exit codes: `0` clean (no unwaived `FAIL`/`ERROR`), `1` at least one
 unwaived `FAIL`, `2` usage/config/storage error, `3` `ERROR` findings without

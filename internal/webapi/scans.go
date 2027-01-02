@@ -691,7 +691,7 @@ func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *au
 		{Engine: "proxysql", Flavors: []string{}, DefaultPort: 6032, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/proxysql?mode=default", ReadWriteCredentialWarning: core.ReadWriteCredentialWarningText},
 		{Engine: "mongodb", Flavors: []string{"mongodb"}, DefaultPort: 27017, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mongodb?mode=default"},
 		{Engine: "redis", Flavors: []string{"redis"}, DefaultPort: 6379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/redis?mode=default"},
-		{Engine: "valkey", Flavors: []string{"valkey"}, DefaultPort: 6380, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/valkey?mode=default"},
+		{Engine: "valkey", Flavors: []string{"valkey"}, DefaultPort: 6379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/valkey?mode=default"},
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"engines": out})
 }
