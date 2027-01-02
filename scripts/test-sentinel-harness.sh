@@ -230,6 +230,16 @@ run_profile() {
   if [ "$hardened" = "hardened" ]; then
     local cli="redis-cli"
     [ "$flavor" = "valkey" ] && cli="valkey-cli"
+    echo "test-sentinel-harness: full-mode phase ($flavor): restart sentinel with admin-tier user"
+    docker compose -f "$COMPOSE_FILE" stop "$sentinel_service" >/dev/null 2>&1 || true
+    sed -e "s/__MASTER_PASSWORD__/${ROAGUARD_MASTER_PASSWORD}/g" \
+        -e "s/__PEER_PASSWORD__/${ROAGUARD_PEER_PASSWORD}/g" \
+        -e "s/__SCAN_PASSWORD__/${ROAGUARD_SCAN_PASSWORD}/g" \
+        "$HARNESS_DIR/sentinel-full.conf.tmpl" >"$conf_dir/sentinel.conf"
+    docker compose -f "$COMPOSE_FILE" up -d --wait "$sentinel_service" || {
+      docker compose -f "$COMPOSE_FILE" logs --no-color "$sentinel_service" || true
+      exit 1
+    }
     echo "test-sentinel-harness: full-mode scan ($flavor) with config-state snapshot"
     local before after
     before="$(sentinel_config_snapshot "$sentinel_service" "$cli")"
