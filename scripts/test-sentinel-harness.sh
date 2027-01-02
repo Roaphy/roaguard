@@ -187,7 +187,7 @@ verify_grants_pipe() {
     | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" \
     | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 26379 2>&1 || true)
   echo "raw pipe output:"
-  printf '%s\n' "$raw_out" | head -8
+  head -8 <<<"$raw_out"
   echo "test-sentinel-harness: grants pipe via documented filtered form ($service)"
   local filtered_out
   filtered_out=$("$TMP_DIR/roaguard" grants sentinel --mode default \
@@ -195,7 +195,7 @@ verify_grants_pipe() {
     | grep -v '^[[:space:]]*#' \
     | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 26379 2>&1 || true)
   echo "filtered pipe output:"
-  printf '%s\n' "$filtered_out" | head -8
+  head -8 <<<"$filtered_out"
   if grep -q "unknown command '#'" <<<"$filtered_out"; then
     echo "FAIL: redis-cli rejected '#' comment lines in filtered grants pipe" >&2
     exit 1

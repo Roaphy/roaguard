@@ -88,7 +88,7 @@ probe_tls() {
     --ssl-ca=/harness-tls/ca.pem -e "SELECT VERSION(); SHOW STATUS LIKE 'Ssl_cipher'; SHOW STATUS LIKE 'Ssl_version'" || true
   echo "test-mariadb-harness: openssl STARTTLS probe"
   printf 'Q\n' | openssl s_client -connect 127.0.0.1:13307 -starttls mysql \
-    -CAfile "$TLS_DIR/ca.pem" -verify_return_error -servername localhost 2>&1 | head -60 || true
+    -CAfile "$TLS_DIR/ca.pem" -verify_return_error -servername localhost 2>&1 | sed -n '1,60p' || true
   echo "test-mariadb-harness: server TLS variables"
   docker compose -f "$COMPOSE_FILE" exec -T mariadb-hardened \
     mariadb -uroot -p"${ROAGUARD_HARNESS_ROOT_PASSWORD}" -e \
