@@ -64,10 +64,10 @@ func LoadAt(ctx context.Context, repo store.Repository, scanID string, now time.
 		Findings:                findings,
 	}
 	// Re-derive the read-write credential stamp from stored target modes so
-	// CLI/API re-renders of a full-mode ProxySQL scan stay identical.
+	// CLI/API re-renders of a full-mode ProxySQL/Sentinel scan stay identical.
 	for _, t := range targets {
-		if t.Engine == "proxysql" && t.Mode == core.ModeFull {
-			result.ReadWriteCredentialWarning = core.ReadWriteCredentialWarningText
+		if warning := core.ReadWriteCredentialWarning(t.Engine, t.Mode); warning != "" {
+			result.ReadWriteCredentialWarning = warning
 			break
 		}
 	}

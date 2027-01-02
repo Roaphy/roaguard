@@ -154,6 +154,57 @@ func TestSanitizeRowsStripsMongoAndRedisSecrets(t *testing.T) {
 	}
 }
 
+func TestSanitizeRowsStripsSentinelSecrets(t *testing.T) {
+	r := NewRedactor()
+	rows := []map[string]any{
+		{
+			"variable_name":  "sentinel-pass",
+			"value":          "CANARY_SENTINEL_PASS",
+			"Variable_name":  "sentinel-pass",
+			"Value":          "CANARY_SENTINEL_PASS",
+			"auth-pass":      "CANARY_AUTH_PASS",
+			"auth_pass_set":  "true",
+			"sentinel-user":  "unset",
+			"has_password":   true,
+			"nopass_enabled": "false",
+		},
+	}
+	allowed := []string{"variable_name", "value", "Variable_name", "Value", "auth-pass", "auth_pass_set", "sentinel-user", "has_password", "nopass_enabled"}
+	res := r.SanitizeRows(rows, allowed)
+	got := res.Rows[0]
+	// Denylist columns are stripped even though allowlisted, and the
+	// value cell of a sentinel-pass row never survives (defense in depth
+	// behind the collector's set/unset projection).
+	if _, exists := got["auth-pass"]; exists {
+		t.Fatalf("auth-pass column leaked: %#v", got)
+	}
+	if v, exists := got["Value"]; exists && v == "CANARY_SENTINEL_PASS" {
+		t.Fatalf("sentinel-pass value leaked: %#v", got)
+	}
+	if v, exists := got["value"]; exists && v == "CANARY_SENTINEL_PASS" {
+		t.Fatalf("sentinel-pass value leaked (lowercase value): %#v", got)
+	}
+	// Projected booleans and safe metadata survive.
+	if got["auth_pass_set"] != "true" || got["has_password"] != true {
+		t.Fatalf("projected booleans must survive: %#v", got)
+	}
+	if !IsSensitiveColumn("sentinel-pass") || !IsSensitiveColumn("auth-pass") {
+		t.Fatal("sentinel-pass/auth-pass must be classified sensitive")
+	}
+	if IsSensitiveColumn("auth_pass_set") {
+		t.Fatal("auth_pass_set projection must not be classified sensitive")
+	}
+	blob, err := json.Marshal(res.Rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, canary := range []string{"CANARY_SENTINEL_PASS", "CANARY_AUTH_PASS"} {
+		if strings.Contains(string(blob), canary) {
+			t.Fatalf("canary %q leaked into JSON: %s", canary, blob)
+		}
+	}
+}
+
 func TestRedactValuePatterns(t *testing.T) {
 	r := NewRedactor()
 	tests := []struct {

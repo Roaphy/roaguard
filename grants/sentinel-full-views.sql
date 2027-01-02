@@ -10,7 +10,9 @@
 # hostnames) must be evaluated automatically instead of MANUAL.
 # Define this user on the Sentinel process (sentinel.conf `user` directive
 # or ACL persistence), replacing the password interactively; never commit
-# real passwords.
+# real passwords. If applying via redis-cli instead, note that redis-cli
+# does NOT treat # lines as comments on stdin: first filter them out
+# (grep -v '^[[:space:]]*#' <this-file> | redis-cli -p 26379 ...).
 #
 # Security model:
 #   - Scanner user has NO key patterns (resetchannels/resetkeys) and no

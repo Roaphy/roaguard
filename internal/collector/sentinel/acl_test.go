@@ -4,6 +4,7 @@ package sentinel
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -176,6 +177,36 @@ func TestTLSHint(t *testing.T) {
 	}
 	if got := tlsHint(errEOF{}); !strings.Contains(got, "TLS/plaintext mismatch") {
 		t.Fatalf("eof hint missing: %q", got)
+	}
+}
+
+// TestFetchRejectsWildcardAndWriteStatements proves the Fetch allowlist
+// executes SENTINEL CONFIG GET per-parameter only (never "*") and never
+// executes write subcommands. Validation happens before any network I/O,
+// so a nil client is safe here.
+func TestFetchRejectsWildcardAndWriteStatements(t *testing.T) {
+	s := &session{}
+	for _, args := range [][]string{
+		{"SENTINEL", "CONFIG", "GET", "*"},
+		{"SENTINEL", "CONFIG", "GET", "requirepass"},
+		{"SENTINEL", "CONFIG", "SET", "resolve-hostnames", "yes"},
+		{"SENTINEL", "SET", "mymaster", "parallel-syncs", "1"},
+		{"SENTINEL", "FAILOVER", "mymaster"},
+		{"SENTINEL", "RESET", "*"},
+		{"SENTINEL", "MONITOR", "mymaster", "127.0.0.1", "6391", "1"},
+		{"SENTINEL", "REMOVE", "mymaster"},
+		{"SENTINEL", "FLUSHCONFIG"},
+		{"CONFIG", "GET", "*"},
+		{"CONFIG", "SET", "protected-mode", "no"},
+	} {
+		raw, err := json.Marshal(args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res := s.Fetch(context.Background(), collector.StatementRef{SQL: string(raw)})
+		if res.Err == nil {
+			t.Fatalf("statement %v executed (rows=%v), want rejection", args, res.Rows)
+		}
 	}
 }
 

@@ -126,6 +126,38 @@ print(f"ok: {path.name} expectations met")
 PY
 }
 
+# Empirical grants-pipe check (weak profile, after scan verification):
+# probe the raw script (redis-cli does not treat # lines as comments on
+# stdin), then execute the documented comment-filtered form and require
+# the scanner user to exist afterwards.
+verify_grants_pipe() {
+  local service="$1" cli="$2" engine="$3"
+  echo "test-redis-harness: grants pipe probe (raw, $service)"
+  local raw_out
+  raw_out=$("$TMP_DIR/roaguard" grants "$engine" --mode default \
+    | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" \
+    | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 2>&1 || true)
+  echo "raw pipe output:"
+  printf '%s\n' "$raw_out" | head -10
+  echo "test-redis-harness: grants pipe via documented filtered form ($service)"
+  local filtered_out
+  filtered_out=$("$TMP_DIR/roaguard" grants "$engine" --mode default \
+    | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" \
+    | grep -v '^[[:space:]]*#' \
+    | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 2>&1 || true)
+  echo "filtered pipe output:"
+  printf '%s\n' "$filtered_out" | head -10
+  if printf '%s' "$filtered_out" | grep -q "unknown command '#'"; then
+    echo "FAIL: redis-cli rejected '#' comment lines in filtered grants pipe" >&2
+    exit 1
+  fi
+  if ! docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 6390 ACL GETUSER roaguard_scan 2>&1 | grep -q "roaguard_scan"; then
+    echo "FAIL: roaguard_scan not created by filtered grants pipe on $service" >&2
+    exit 1
+  fi
+  echo "ok: filtered grants pipe created roaguard_scan on $service"
+}
+
 run_profile() {
   local service="$1" template="$2" targets="$3" report="$4" mode="$5"
   echo "test-redis-harness: starting $service"
@@ -136,6 +168,10 @@ run_profile() {
   }
   run_scan "$targets" "$report"
   verify_report "$report" "$mode"
+  case "$mode" in
+    redis-weak) verify_grants_pipe "$service" redis-cli redis ;;
+    valkey-weak) verify_grants_pipe "$service" valkey-cli valkey ;;
+  esac
   docker compose -f "$COMPOSE_FILE" down >/dev/null 2>&1 || true
 }
 

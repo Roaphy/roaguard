@@ -3,7 +3,10 @@
 // Package core defines roaguard domain types and deterministic status algebra.
 package core
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // SchemaVersion is the current JSON report envelope schema version.
 const SchemaVersion = 1
@@ -14,6 +17,28 @@ const AdvisoryLabel = "unverified against OS/distro backports"
 // ReadWriteCredentialWarningText stamps reports produced with a read-write
 // credential tier (ProxySQL admin credentials, M6a full mode).
 const ReadWriteCredentialWarningText = "WARNING: this scan authenticated to ProxySQL admin with read-write credentials (full mode); roaguard issued only curated SELECT statements, but the credential itself can modify proxy configuration"
+
+// SentinelReadWriteCredentialWarningText stamps reports produced with a
+// Sentinel full-mode credential holding SENTINEL CONFIG (M6c). Redis ACL
+// cannot grant SENTINEL CONFIG GET without CONFIG SET, so that tier is a
+// genuine read-write credential even though roaguard only reads.
+const SentinelReadWriteCredentialWarningText = "WARNING: this scan authenticated to Sentinel with a credential holding SENTINEL CONFIG (full mode); roaguard issued only read-only audit statements, but the credential itself can change Sentinel configuration"
+
+// ReadWriteCredentialWarning returns the report stamp for an engine/mode
+// pair that uses a read-write credential tier, or "" when the credential
+// is read-only by construction.
+func ReadWriteCredentialWarning(engine string, mode ScanMode) string {
+	if mode != ModeFull {
+		return ""
+	}
+	switch {
+	case strings.EqualFold(engine, "proxysql"):
+		return ReadWriteCredentialWarningText
+	case strings.EqualFold(engine, "sentinel"):
+		return SentinelReadWriteCredentialWarningText
+	}
+	return ""
+}
 
 // Status is the deterministic verdict assigned to a check evaluation.
 type Status string

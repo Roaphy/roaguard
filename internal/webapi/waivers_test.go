@@ -326,6 +326,9 @@ func TestEnginesMetaAndGrantsCoverM6aEngines(t *testing.T) {
 	if got := meta.Engines[byEngine["sentinel"]].DefaultPort; got != 26379 {
 		t.Fatalf("sentinel default_port = %d, want 26379", got)
 	}
+	if sentinel := meta.Engines[byEngine["sentinel"]]; !strings.Contains(sentinel.ReadWriteCredentialWarning, "SENTINEL CONFIG") {
+		t.Fatalf("sentinel meta missing read-write credential warning: %+v", sentinel)
+	}
 	if mysql := meta.Engines[byEngine["mysql"]]; mysql.ReadWriteCredentialWarning != "" {
 		t.Fatalf("mysql unexpectedly has read-write warning: %q", mysql.ReadWriteCredentialWarning)
 	}

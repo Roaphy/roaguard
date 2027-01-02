@@ -79,6 +79,27 @@ write_targets "$TMP_DIR/targets-weak-redis.yaml" redis "    tls:
 write_targets "$TMP_DIR/targets-weak-valkey.yaml" valkey "    tls:
       verify: false"
 
+write_full_targets() {
+  local path="$1" flavor="$2"
+  cat >"$path" <<EOF
+schema_version: 1
+targets:
+  - name: sentinel-${flavor}-full-target
+    engine: sentinel
+    flavor: ${flavor}
+    host: 127.0.0.1
+    port: 26379
+    mode: full
+    auth:
+      username: roaguard_scan_full
+      password_env: ROAGUARD_SCAN_PASSWORD
+    tls:
+      ca_file: ${TLS_DIR}/ca.pem
+EOF
+}
+write_full_targets "$TMP_DIR/targets-full-redis.yaml" redis
+write_full_targets "$TMP_DIR/targets-full-valkey.yaml" valkey
+
 run_scan() {
   local targets="$1" report="$2"
   set +e
@@ -116,7 +137,14 @@ for f in data["findings"]:
     if f["status"] == "ERROR":
         print(f"ERROR finding in {path.name}: {f}")
 
-if mode.endswith("hardened"):
+if mode.endswith("full"):
+    # Full-mode (admin-tier) credential holds +sentinel|config, so the
+    # SENTINEL CONFIG GET checks evaluate for real and AUTH-002 FAILs on
+    # the scanner's own grant by design (see RG-SN-AUTH-002 rationale).
+    for suffix in ["AUTH-001", "AUTH-003", "AUTH-004", "NET-001", "NET-002", "NET-003", "LIFE-001"]:
+        expect(suffix, "PASS")
+    expect("AUTH-002", "FAIL")
+elif mode.endswith("hardened"):
     for suffix in ["AUTH-001", "AUTH-002", "NET-001", "LIFE-001"]:
         expect(suffix, "PASS")
     # SENTINEL CONFIG GET cannot be granted without CONFIG SET (ACL allows
@@ -135,6 +163,44 @@ else:
     expect("LIFE-001", "PASS")
 print(f"ok: {path.name} expectations met")
 PY
+}
+
+# Hash of SENTINEL CONFIG GET state (values hashed in-container so the
+# sentinel-pass value never reaches the log). Used to prove a full-mode
+# scan leaves Sentinel configuration unchanged.
+sentinel_config_snapshot() {
+  local service="$1" cli="$2"
+  docker compose -f "$COMPOSE_FILE" exec -T -e SCANPW="$ROAGUARD_SCAN_PASSWORD" "$service" \
+    bash -c "$cli --tls --cacert /harness-tls/ca.pem -h 127.0.0.1 -p 26379 --user roaguard_scan_full -a \"\$SCANPW\" --no-auth-warning SENTINEL CONFIG GET resolve-hostnames announce-hostnames sentinel-user sentinel-pass loglevel | sha256sum | cut -d' ' -f1"
+}
+
+# Empirical grants-pipe check (weak profile, after scan verification):
+# probe the raw script (prints how many '#' lines redis-cli rejects as
+# unknown commands), then execute the documented comment-filtered form
+# and require zero '#' errors. Sentinel runtime ACL SETUSER support is
+# reported in the output; the comment handling is what is asserted.
+verify_grants_pipe() {
+  local service="$1" cli="$2"
+  echo "test-sentinel-harness: grants pipe probe (raw, $service)"
+  local raw_out
+  raw_out=$("$TMP_DIR/roaguard" grants sentinel --mode default \
+    | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" \
+    | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 26379 2>&1 || true)
+  echo "raw pipe output:"
+  printf '%s\n' "$raw_out" | head -8
+  echo "test-sentinel-harness: grants pipe via documented filtered form ($service)"
+  local filtered_out
+  filtered_out=$("$TMP_DIR/roaguard" grants sentinel --mode default \
+    | sed "s/REPLACE_INTERACTIVELY/${ROAGUARD_SCAN_PASSWORD}/g" \
+    | grep -v '^[[:space:]]*#' \
+    | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 26379 2>&1 || true)
+  echo "filtered pipe output:"
+  printf '%s\n' "$filtered_out" | head -8
+  if printf '%s' "$filtered_out" | grep -q "unknown command '#'"; then
+    echo "FAIL: redis-cli rejected '#' comment lines in filtered grants pipe" >&2
+    exit 1
+  fi
+  echo "ok: filtered grants pipe produced no '#' unknown-command errors"
 }
 
 run_profile() {
@@ -161,6 +227,27 @@ run_profile() {
   }
   run_scan "$TMP_DIR/targets-${hardened}-${flavor}.yaml" "$report"
   verify_report "$report" "${flavor}-${hardened}"
+  if [ "$hardened" = "hardened" ]; then
+    local cli="redis-cli"
+    [ "$flavor" = "valkey" ] && cli="valkey-cli"
+    echo "test-sentinel-harness: full-mode scan ($flavor) with config-state snapshot"
+    local before after
+    before="$(sentinel_config_snapshot "$sentinel_service" "$cli")"
+    echo "config snapshot before: $before"
+    run_scan "$TMP_DIR/targets-full-${flavor}.yaml" "$TMP_DIR/${flavor}-sentinel-full.json"
+    verify_report "$TMP_DIR/${flavor}-sentinel-full.json" "${flavor}-full"
+    after="$(sentinel_config_snapshot "$sentinel_service" "$cli")"
+    echo "config snapshot after:  $after"
+    if [ "$before" != "$after" ]; then
+      echo "FAIL: Sentinel config state changed across full-mode scan" >&2
+      exit 1
+    fi
+    echo "ok: Sentinel config state unchanged across full-mode scan"
+  else
+    local cli="redis-cli"
+    [ "$flavor" = "valkey" ] && cli="valkey-cli"
+    verify_grants_pipe "$sentinel_service" "$cli"
+  fi
   docker compose -f "$COMPOSE_FILE" down >/dev/null 2>&1 || true
 }
 

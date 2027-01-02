@@ -2,7 +2,10 @@
 # roaguard least-privilege scanner ACL for Redis Sentinel 7.x/8.x and
 # Valkey Sentinel 7.2/8.x/9.x. Define this user on the Sentinel process
 # (sentinel.conf `user` directive or ACL persistence), replacing the
-# password interactively; never commit real passwords.
+# password interactively; never commit real passwords. If applying via
+# redis-cli instead, note that redis-cli does NOT treat # lines as
+# comments on stdin: filter them out first
+# (grep -v '^[[:space:]]*#' <this-file> | redis-cli -p 26379 ...).
 #
 # Security model:
 #   - Scanner user has NO key patterns (resetchannels/resetkeys) and no

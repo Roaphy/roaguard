@@ -75,7 +75,7 @@
     rows_all:
       column: dangerous_grants
       eq: 'false'
-  rationale: A bare +sentinel grant (or +sentinel|set, +sentinel|config, +sentinel|failover, +sentinel|reset, +sentinel|monitor, +sentinel|remove, +sentinel|flushconfig) lets one account rewrite Sentinel monitoring topology, force failovers, or persist hostile configuration; +@dangerous/+@all are worse.
+  rationale: A bare +sentinel grant (or +sentinel|set, +sentinel|config, +sentinel|failover, +sentinel|reset, +sentinel|monitor, +sentinel|remove, +sentinel|flushconfig) lets one account rewrite Sentinel monitoring topology, force failovers, or persist hostile configuration; +@dangerous/+@all are worse. Intentional exception — a full-mode scan authenticates with a break-glass credential holding +sentinel|config, so AUTH-002 FAILs on the scanner's own account in full mode by design; the read_write_credential_warning stamp carries the operator warning, and this check flags the credential itself. Default-mode scans must PASS.
   remediation: Grant only explicit read-only subcommands (+sentinel|masters, +sentinel|config|get, ...) to auditor and application accounts; reserve topology-changing Sentinel commands for break-glass admins.
   evidence:
   - user

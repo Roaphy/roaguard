@@ -70,6 +70,15 @@ var (
 		"primaryauth":       true,
 		"tls-key-file-pass": true,
 		"requirepass":       true,
+		// Sentinel credentials (M6c): SENTINEL CONFIG GET sentinel-pass
+		// and per-master auth-pass values. The collector projects these
+		// to set/unset booleans; the denylist is defense in depth. The
+		// projected boolean column auth_pass_set is intentionally NOT
+		// denied (exact-match only, no underscore substring).
+		"sentinel-pass": true,
+		"auth-pass":     true,
+		"sentinelpass":  true,
+		"authpass":      true,
 	}
 
 	// Substrings that trigger column removal unless explicitly listed in safeMetadataColumns.
