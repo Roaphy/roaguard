@@ -84,10 +84,10 @@ jobs:
               -ldflags "$LDFLAGS" -o "${outdir}/${bin}" ./cmd/roaguard
 
             info="$(go version -m "${outdir}/${bin}")"
-            echo "$info" | grep -q 'build.*-tags=webui' || { echo "::error::${target} missing -tags=webui"; exit 1; }
-            echo "$info" | grep -q 'CGO_ENABLED=0' || { echo "::error::${target} is not static (CGO_ENABLED=0)"; exit 1; }
-            echo "$info" | grep -q "GOOS=${os}" || { echo "::error::${target} GOOS mismatch"; exit 1; }
-            echo "$info" | grep -q "GOARCH=${arch}" || { echo "::error::${target} GOARCH mismatch"; exit 1; }
+            grep -q 'build.*-tags=webui' <<<"$info" || { echo "::error::${target} missing -tags=webui"; exit 1; }
+            grep -q 'CGO_ENABLED=0' <<<"$info" || { echo "::error::${target} is not static (CGO_ENABLED=0)"; exit 1; }
+            grep -q "GOOS=${os}" <<<"$info" || { echo "::error::${target} GOOS mismatch"; exit 1; }
+            grep -q "GOARCH=${arch}" <<<"$info" || { echo "::error::${target} GOARCH mismatch"; exit 1; }
             grep -aq 'id="root"' "${outdir}/${bin}" || { echo "::error::${target} binary has no embedded console"; exit 1; }
 
             stage="roaguard-${VERSION}-${os}-${arch}"

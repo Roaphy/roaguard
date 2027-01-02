@@ -196,7 +196,7 @@ verify_grants_pipe() {
     | docker compose -f "$COMPOSE_FILE" exec -T "$service" "$cli" -p 26379 2>&1 || true)
   echo "filtered pipe output:"
   printf '%s\n' "$filtered_out" | head -8
-  if printf '%s' "$filtered_out" | grep -q "unknown command '#'"; then
+  if grep -q "unknown command '#'" <<<"$filtered_out"; then
     echo "FAIL: redis-cli rejected '#' comment lines in filtered grants pipe" >&2
     exit 1
   fi
