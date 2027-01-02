@@ -204,3 +204,33 @@ func TestProxySQLFullWarningSurvivesRender(t *testing.T) {
 		}
 	}
 }
+
+func TestSentinelFullWarningSurvivesRender(t *testing.T) {
+	ctx := context.Background()
+	target := core.TargetInfo{Name: "sentinel1", Engine: "sentinel", Mode: core.ModeFull, Version: "8.2.1", TLSVerified: true}
+	mem := seedWaiverScan(t, target)
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	res, err := reportload.LoadAt(ctx, mem, "scan-w-1", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.ReadWriteCredentialWarning != core.SentinelReadWriteCredentialWarningText {
+		t.Fatalf("warning = %q", res.ReadWriteCredentialWarning)
+	}
+	for _, format := range []string{"json", "html", "sarif"} {
+		data, _, rerr := reportload.Render(format, res)
+		if rerr != nil {
+			t.Fatalf("%s render: %v", format, rerr)
+		}
+		if !strings.Contains(string(data), core.SentinelReadWriteCredentialWarningText) {
+			t.Fatalf("%s report dropped read_write_credential_warning", format)
+		}
+	}
+	// Default-mode sentinel scans must not carry the stamp.
+	res2 := res
+	res2.ReadWriteCredentialWarning = ""
+	if got := core.ReadWriteCredentialWarning("sentinel", core.ModeDefault); got != "" {
+		t.Fatalf("default-mode sentinel warning = %q, want empty", got)
+	}
+	_ = res2
+}

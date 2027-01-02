@@ -5,6 +5,7 @@
 # (LTS) releases for 5 years. eol_date is the vendor EOL (security) date from
 # that table; LIFE-REDIS-* ledger claims cross-check via endoflife.date API.
 engine: redis
+flavors: [redis]
 as_of: "2027-01-01"
 source: "https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/"
 source_kind: vendor

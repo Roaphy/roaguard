@@ -21,6 +21,7 @@ import (
 	postgresqlcollector "github.com/Roaphy/roaguard/internal/collector/postgresql"
 	proxysqlcollector "github.com/Roaphy/roaguard/internal/collector/proxysql"
 	rediscollector "github.com/Roaphy/roaguard/internal/collector/redis"
+	sentinelcollector "github.com/Roaphy/roaguard/internal/collector/sentinel"
 	"github.com/Roaphy/roaguard/internal/core"
 	"github.com/Roaphy/roaguard/internal/engine"
 	"github.com/Roaphy/roaguard/internal/evidence"
@@ -74,6 +75,7 @@ func defaultScanDeps() scanDeps {
 				"mongodb":    mongodbcollector.New(allowlist, resolver),
 				"redis":      rediscollector.NewRedis(allowlist, resolver),
 				"valkey":     rediscollector.NewValkey(allowlist, resolver),
+				"sentinel":   sentinelcollector.NewSentinel(allowlist, resolver),
 			}
 		},
 	}
@@ -151,12 +153,20 @@ func runScanWith(args []string, stdout, stderr io.Writer, deps scanDeps) int {
 			return exitUsage
 		}
 	}
-	// M6a guardrail: never combine untrusted custom-check YAML with
-	// read-write ProxySQL admin credentials (full mode).
+	// M6a/M6c guardrail: never combine untrusted custom-check YAML with
+	// read-write credentials (ProxySQL admin or Sentinel SENTINEL CONFIG,
+	// both full mode).
 	if opts.AllowCustomChecks {
 		for _, t := range targets {
-			if t.Engine == "proxysql" && t.Mode == core.ModeFull {
+			if t.Mode != core.ModeFull {
+				continue
+			}
+			switch t.Engine {
+			case "proxysql":
 				_, _ = fmt.Fprintf(stderr, "roaguard scan: refusing --allow-custom-checks with ProxySQL full-mode (admin credential) target %q\n", t.Name)
+				return exitUsage
+			case "sentinel":
+				_, _ = fmt.Fprintf(stderr, "roaguard scan: refusing --allow-custom-checks with Sentinel full-mode (admin credential) target %q\n", t.Name)
 				return exitUsage
 			}
 		}

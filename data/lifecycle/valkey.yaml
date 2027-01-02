@@ -7,6 +7,7 @@
 # MariaDB Community-maintenance convention); extended security end dates are
 # in the LIFE-VALKEY-* ledger claims. Latest stable is always supported.
 engine: valkey
+flavors: [valkey]
 as_of: "2027-01-01"
 source: "https://valkey.io/topics/releases/"
 source_kind: vendor

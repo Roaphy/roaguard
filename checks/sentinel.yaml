@@ -1,0 +1,313 @@
+# SPDX-License-Identifier: Apache-2.0
+# Built-in Redis/Valkey Sentinel checks (M6c, security-focused).
+# Statements are JSON command arrays executed by the Sentinel collector:
+# generic CONFIG GET, SENTINEL CONFIG GET (sentinel-user/sentinel-pass
+# reduced to set/unset booleans at collection time), ACL LIST structural
+# projections, and SENTINEL MASTERS with auth-pass/auth-user reduced to
+# set/unset booleans. No write-capable SENTINEL subcommand (SET, CONFIG
+# SET, FAILOVER, RESET, MONITOR, REMOVE, FLUSHCONFIG) exists in this
+# catalog.
+- id: RG-SN-AUTH-001
+  title: No enabled Sentinel account uses nopass authentication
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: critical
+  domain: authentication
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.acl_list
+      sql: '["ACL","LIST"]'
+    - id: check
+      mode: any
+      requires:
+      - sentinel.acl_list
+      sql: '["ACL","LIST"]'
+    projection:
+    - user
+    - nopass_enabled
+  expected:
+    rows_all:
+      column: nopass_enabled
+      eq: 'false'
+  rationale: An enabled nopass Sentinel account (including a default user left on with nopass) lets anyone who can reach the Sentinel port issue its commands without credentials, including topology manipulation helpers the server permits to authenticated clients.
+  remediation: Disable the default user or give every enabled Sentinel account a strong password (ACL SETUSER ... resetpass >password), especially when user default is off and named users carry the auth surface.
+  evidence:
+  - user
+  - nopass_enabled
+  ledger_ids:
+  - RD-8.2-ACL-DANGEROUS
+  - SEN-RD82-CMD-WRITE
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-AUTH-002
+  title: No Sentinel account is granted dangerous commands
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: high
+  domain: privileges
+  kind: config
+  query:
+    type: sql
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.acl_list
+      sql: '["ACL","LIST"]'
+    - id: check
+      mode: any
+      requires:
+      - sentinel.acl_list
+      sql: '["ACL","LIST"]'
+    projection:
+    - user
+    - dangerous_grants
+  expected:
+    rows_all:
+      column: dangerous_grants
+      eq: 'false'
+  rationale: A bare +sentinel grant (or +sentinel|set, +sentinel|config, +sentinel|failover, +sentinel|reset, +sentinel|monitor, +sentinel|remove, +sentinel|flushconfig) lets one account rewrite Sentinel monitoring topology, force failovers, or persist hostile configuration; +@dangerous/+@all are worse. Intentional exception — a full-mode scan authenticates with a break-glass credential holding +sentinel|config, so AUTH-002 FAILs on the scanner's own account in full mode by design; the read_write_credential_warning stamp carries the operator warning, and this check flags the credential itself. Default-mode scans must PASS.
+  remediation: Grant only explicit read-only subcommands (+sentinel|masters, +sentinel|config|get, ...) to auditor and application accounts; reserve topology-changing Sentinel commands for break-glass admins.
+  evidence:
+  - user
+  - dangerous_grants
+  ledger_ids:
+  - RD-8.2-ACL-DANGEROUS
+  - SEN-RD82-CMD-WRITE
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-AUTH-003
+  title: Sentinel authenticates to peer Sentinels with a dedicated user (sentinel-user)
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","sentinel-user"]'
+    - id: var
+      mode: any
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","sentinel-user"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'set'
+  rationale: Without sentinel-user, Sentinel authenticates to peer Sentinels as the default user (or falls back to requirepass), coupling peer credentials to the default account instead of a dedicated least-privilege identity (projected to a set/unset boolean at collection time). In default mode this reports MANUAL — Redis ACL cannot grant SENTINEL CONFIG GET without CONFIG SET, so only the full-mode admin tier can evaluate it.
+  remediation: Create a dedicated ACL user for Sentinel-to-Sentinel traffic on every Sentinel (for example sentinel_peer with only PING/INFO/hello-publish/SENTINEL read commands) and set sentinel sentinel-user plus sentinel sentinel-pass consistently on all of them.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - SEN-RD82-SENTINEL-AUTH
+  - SEN-VK81-SENTINEL-AUTH
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-AUTH-004
+  title: Sentinel peer password is set (sentinel-pass)
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: high
+  domain: authentication
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","sentinel-pass"]'
+    - id: var
+      mode: any
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","sentinel-pass"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'set'
+  rationale: sentinel-user without sentinel-pass leaves Sentinel unable to authenticate to protected peer Sentinels (or silently degrades to passwordless/default auth); the password itself is projected to a set/unset boolean and never stored (projected boolean at collection time). Per-master credentials presented to data nodes (sentinel auth-pass/auth-user) are not exposed by SENTINEL MASTERS or SENTINEL CONFIG GET and cannot be audited read-only. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
+  remediation: Set sentinel sentinel-pass to the dedicated peer user's password consistently on every Sentinel in the deployment.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - SEN-RD82-SENTINEL-AUTH
+  - SEN-VK81-SENTINEL-AUTH
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-NET-001
+  title: Sentinel listens on the standard port (INFO tcp_port)
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: low
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.info
+      sql: '["INFO","server","tcp_port"]'
+    - id: var
+      mode: any
+      requires:
+      - sentinel.info
+      sql: '["INFO","server","tcp_port"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: '26379'
+  rationale: INFO server tcp_port reports the effective Sentinel listen port (the plaintext port, or the TLS port when port=0). A non-standard port usually means a drifted or shadow Sentinel instance. Note that generic CONFIG GET (bind, protected-mode, tls-*) is not part of a Sentinel command table and cannot be audited remotely on this engine.
+  remediation: Listen on the standard Sentinel port 26379 (port 0 with tls-port 26379 for TLS-only), and audit bind/protected-mode/tls settings from the Sentinel configuration file on the host.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - SEN-RD82-SENTINEL-CFGGET
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-NET-002
+  title: Hostname resolution is disabled (resolve-hostnames)
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","resolve-hostnames"]'
+    - id: var
+      mode: any
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","resolve-hostnames"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'no'
+  rationale: resolve-hostnames=yes makes Sentinel resolve and trust DNS names for masters/replicas/sentinels, expanding the attack surface to DNS spoofing/rebinding and making announced topology depend on resolver behavior. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
+  remediation: Keep resolve-hostnames=no and use explicit IPs (or announce-ip) for topology; only enable it when name-based discovery is a deliberate, controlled design choice.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - SEN-RD82-CFGGET
+  - SEN-VK81-CFGGET
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-NET-003
+  title: Hostname announcement is disabled (announce-hostnames)
+  engine: sentinel
+  version_range: '>=7.2.0'
+  severity: medium
+  domain: network
+  kind: config
+  query:
+    type: variable
+    statements:
+    - id: full
+      mode: full
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","announce-hostnames"]'
+    - id: var
+      mode: any
+      requires:
+      - sentinel.config_get
+      sql: '["SENTINEL","CONFIG","GET","announce-hostnames"]'
+    projection:
+    - Variable_name
+    - Value
+  expected:
+    eq: 'no'
+  rationale: announce-hostnames=yes advertises hostnames instead of IPs to clients and peers, leaking internal naming and coupling failover correctness to DNS resolution. In default mode this reports MANUAL (SENTINEL CONFIG GET cannot be ACL-separated from CONFIG SET; full-mode admin tier only).
+  remediation: Keep announce-hostnames=no; announce explicit IPs with announce-ip where NAT or multi-homing requires it.
+  evidence:
+  - Variable_name
+  - Value
+  ledger_ids:
+  - SEN-RD82-CFGGET
+  - SEN-VK81-CFGGET
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'
+- id: RG-SN-LIFE-001
+  title: Release line is within vendor support
+  engine: sentinel
+  version_range: '>=6.2.0'
+  severity: high
+  domain: lifecycle
+  kind: lifecycle
+  expected:
+    lifecycle:
+      eol_after_scan_date: true
+  rationale: Unsupported Redis/Valkey releases no longer receive security fixes from the vendor; Sentinel ships with the server release line.
+  remediation: Upgrade to a supported Redis or Valkey release (and its matching Sentinel).
+  ledger_ids:
+  - LIFE-REDIS-7.4
+  - LIFE-REDIS-8.2
+  - LIFE-VALKEY-7.2
+  - LIFE-VALKEY-8.0
+  - LIFE-VALKEY-8.1
+  - LIFE-VALKEY-9.0
+  - LIFE-VALKEY-9.1
+  - LIFE-VALKEY-9.2
+  references:
+  - https://redis.io/docs/latest/operate/oss_and_stack/install/version-mgmt/
+  - https://valkey.io/topics/releases/
+  verified:
+    status: verified
+    source: Redis and Valkey server source branches and M6c verification ledger
+    checked: '2027-01-02'

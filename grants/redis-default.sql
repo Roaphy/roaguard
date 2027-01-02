@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # roaguard least-privilege scanner ACL for Redis Open Source 7.2+/8.x.
-# Run with redis-cli against the target (admin credentials), replacing the
-# password interactively. Saved to the ACL file / ACL persistence as needed.
+# Run against the target (admin credentials), replacing the password
+# interactively. redis-cli does NOT treat # lines as comments when
+# reading commands from stdin, so pipe the comment-filtered script:
+#   grep -v '^[[:space:]]*#' <this-file> | redis-cli -a '<admin-password>'
+# Alternatively paste the ACL SETUSER line directly, or save the user
+# via the ACL file / ACL persistence mechanism.
 #
 # Security model:
 #   - Scanner user has NO key patterns (resetchannels/resetkeys) and cannot

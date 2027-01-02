@@ -79,3 +79,15 @@ var ValkeyDefault string
 //
 //go:embed valkey-full-views.sql
 var ValkeyFullViews string
+
+// SentinelDefault is the restricted-ACL scanner setup script for
+// Redis/Valkey Sentinel.
+
+//go:embed sentinel-default.sql
+var SentinelDefault string
+
+// SentinelFullViews is the Mode B script for Sentinel (identical restricted
+// ACL; Sentinel has no read-write escalation tier in M6c).
+
+//go:embed sentinel-full-views.sql
+var SentinelFullViews string

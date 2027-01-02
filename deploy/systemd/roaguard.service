@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Hardened RoaGuard systemd unit. See docs/systemd.md for installation.
+# Runs unprivileged as the dedicated roaguard system user; the only
+# writable paths are the state directory (database, reports).
+
+[Unit]
+Description=RoaGuard defensive database security auditor (web console/API)
+After=network.target
+
+[Service]
+Type=simple
+User=roaguard
+Group=roaguard
+UMask=0077
+WorkingDirectory=/var/lib/roaguard
+ExecStart=/usr/local/bin/roaguard serve --db /var/lib/roaguard/roaguard.db --allowlist /etc/roaguard/allowlist.yaml --secret-key-file /etc/roaguard/secret.key --secrets-dir /etc/roaguard/secrets
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/var/lib/roaguard
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

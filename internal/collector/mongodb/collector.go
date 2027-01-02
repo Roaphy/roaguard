@@ -144,7 +144,7 @@ func (c *Collector) Connect(ctx context.Context, target collector.TargetSpec) (c
 	defer cancel()
 	if err := client.Ping(connectCtx, readpref.Primary()); err != nil {
 		_ = client.Disconnect(context.Background())
-		return nil, fmt.Errorf("mongodb target %q: connect %s:%d: %s", target.Name, target.Host, port, secrets.Scrub(err.Error(), creds.Password))
+		return nil, fmt.Errorf("mongodb target %q: connect %s:%d: %s%s", target.Name, target.Host, port, secrets.Scrub(err.Error(), creds.Password), tlsMismatchHint(err))
 	}
 	return &session{
 		target:       target,
@@ -155,6 +155,25 @@ func (c *Collector) Connect(ctx context.Context, target collector.TargetSpec) (c
 		dialTimeout:  c.dialTimeout(),
 		verifyTLS:    tlsCfg != nil && !tlsCfg.InsecureSkipVerify,
 	}, nil
+}
+
+// tlsMismatchHint appends a diagnostic hint when a connection failure
+// looks like a plaintext-vs-TLS mismatch (the server closed the
+// connection during the initial handshake). The secure-by-default TLS
+// policy is unchanged; the hint only helps operators align the target tls
+// settings with the server listener (for example tls.verify=false for a
+// plaintext loopback mongod).
+func tlsMismatchHint(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := strings.ToLower(err.Error())
+	for _, marker := range []string{"eof", "handshake", "tls"} {
+		if strings.Contains(msg, marker) {
+			return " (hint: this looks like a TLS/plaintext mismatch — check the target tls settings against the server listener)"
+		}
+	}
+	return ""
 }
 
 func buildTLSConfig(target collector.TargetSpec) (*tls.Config, error) {

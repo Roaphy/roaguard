@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: Apache-2.0
+# Hardened Sentinel profile. Placeholders substituted by
+# scripts/test-sentinel-harness.sh. TLS-only listener (plaintext port 0),
+# default user off, dedicated peer user for Sentinel-to-Sentinel auth,
+# dedicated master-auth user, hostname resolve/announce off, and the
+# roaguard least-privilege scanner ACL user (see
+# grants/sentinel-default.sql).
+bind 127.0.0.1
+protected-mode yes
+port 0
+tls-port 26379
+tls-cert-file /harness-tls/server.crt
+tls-key-file /harness-tls/server.key
+tls-ca-cert-file /harness-tls/ca.pem
+tls-auth-clients optional
+tls-protocols "TLSv1.2 TLSv1.3"
+sentinel monitor mymaster 127.0.0.1 6391 1
+sentinel auth-user mymaster roaguard_sentinel
+sentinel auth-pass mymaster __MASTER_PASSWORD__
+sentinel sentinel-user sentinel_peer
+sentinel sentinel-pass __PEER_PASSWORD__
+sentinel resolve-hostnames no
+sentinel announce-hostnames no
+user default off
+user sentinel_peer on >__PEER_PASSWORD__ allchannels resetkeys -@all +ping +hello +info +publish +subscribe +psubscribe +unsubscribe +punsubscribe +client|setinfo +client|setname +acl|whoami +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name
+user roaguard_scan on >__SCAN_PASSWORD__ resetkeys -@all +ping +hello +auth +info +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name

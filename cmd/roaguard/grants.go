@@ -44,7 +44,7 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 	engine = strings.ToLower(strings.TrimSpace(engine))
 	mode = strings.ToLower(strings.TrimSpace(mode))
 	if engine == "" {
-		_, _ = fmt.Fprintln(stderr, "roaguard grants: missing engine (mysql, percona, pxc, postgresql, mariadb, proxysql, mongodb, redis, or valkey)")
+		_, _ = fmt.Fprintln(stderr, "roaguard grants: missing engine (mysql, percona, pxc, postgresql, mariadb, proxysql, mongodb, redis, valkey, or sentinel)")
 		printGrantsUsage(stderr)
 		return exitUsage
 	}
@@ -120,8 +120,18 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 			_, _ = fmt.Fprintf(stderr, "roaguard grants: invalid mode %q (want default or full)\n", mode)
 			return exitUsage
 		}
+	case "sentinel":
+		switch mode {
+		case "default":
+			script = grants.SentinelDefault
+		case "full":
+			script = grants.SentinelFullViews
+		default:
+			_, _ = fmt.Fprintf(stderr, "roaguard grants: invalid mode %q (want default or full)\n", mode)
+			return exitUsage
+		}
 	default:
-		_, _ = fmt.Fprintf(stderr, "roaguard grants: unknown engine %q (want mysql, percona, pxc, postgresql, mariadb, proxysql, mongodb, redis, or valkey)\n", engine)
+		_, _ = fmt.Fprintf(stderr, "roaguard grants: unknown engine %q (want mysql, percona, pxc, postgresql, mariadb, proxysql, mongodb, redis, valkey, or sentinel)\n", engine)
 		return exitUsage
 	}
 	if _, err := io.WriteString(stdout, script); err != nil {
@@ -133,7 +143,7 @@ func runGrants(args []string, stdout, stderr io.Writer) int {
 
 func printGrantsUsage(w io.Writer) {
 	_, _ = fmt.Fprintln(w, "Usage:")
-	_, _ = fmt.Fprintln(w, "  roaguard grants <mysql|percona|pxc|postgresql|mariadb|proxysql|mongodb|redis|valkey> [--mode default|full]")
+	_, _ = fmt.Fprintln(w, "  roaguard grants <mysql|percona|pxc|postgresql|mariadb|proxysql|mongodb|redis|valkey|sentinel> [--mode default|full]")
 	_, _ = fmt.Fprintln(w, "")
 	_, _ = fmt.Fprintln(w, "Prints the embedded least-privilege SQL setup script for the engine.")
 	_, _ = fmt.Fprintln(w, "  --mode default   Zero-DDL default grants (default)")

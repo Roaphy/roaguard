@@ -32,8 +32,8 @@ func TestRunInitScaffoldsValidSplitFiles(t *testing.T) {
 	if err != nil {
 		t.Fatalf("scaffolded targets do not parse: %v", err)
 	}
-	if len(targets) != 7 {
-		t.Fatalf("scaffolded targets = %d, want 7", len(targets))
+	if len(targets) != 8 {
+		t.Fatalf("scaffolded targets = %d, want 8", len(targets))
 	}
 	for _, target := range targets {
 		if target.Auth.Password != "" || target.Auth.PasswordEnv == "" {

@@ -262,8 +262,8 @@ func (c *Coordinator) Start(ctx context.Context, targets []string) (*Job, error)
 	}
 	warning := ""
 	for _, rec := range records {
-		if strings.EqualFold(rec.Engine, "proxysql") && rec.Mode == core.ModeFull {
-			warning = core.ReadWriteCredentialWarningText
+		if w := core.ReadWriteCredentialWarning(rec.Engine, rec.Mode); w != "" {
+			warning = w
 			break
 		}
 	}
@@ -553,8 +553,8 @@ func scanSummaryFromRecord(rec store.ScanRecord, findings []core.Finding) map[st
 		body["scan_digest_sha256"] = rec.ScanDigestSHA256
 	}
 	for _, t := range rec.Targets {
-		if strings.EqualFold(t.Engine, "proxysql") && t.Mode == core.ModeFull {
-			body["read_write_credential_warning"] = core.ReadWriteCredentialWarningText
+		if w := core.ReadWriteCredentialWarning(t.Engine, t.Mode); w != "" {
+			body["read_write_credential_warning"] = w
 			break
 		}
 	}
@@ -692,6 +692,7 @@ func (s *Server) handleEnginesMeta(w http.ResponseWriter, _ *http.Request, _ *au
 		{Engine: "mongodb", Flavors: []string{"mongodb"}, DefaultPort: 27017, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/mongodb?mode=default"},
 		{Engine: "redis", Flavors: []string{"redis"}, DefaultPort: 6379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/redis?mode=default"},
 		{Engine: "valkey", Flavors: []string{"valkey"}, DefaultPort: 6379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/valkey?mode=default"},
+		{Engine: "sentinel", Flavors: []string{"redis", "valkey"}, DefaultPort: 26379, GrantModes: []string{"default", "full"}, GrantPath: "/api/v1/grants/sentinel?mode=default", ReadWriteCredentialWarning: core.SentinelReadWriteCredentialWarningText},
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"engines": out})
 }
@@ -805,6 +806,16 @@ func (s *Server) handleGrants(w http.ResponseWriter, r *http.Request, _ *authInf
 			script = grants.ValkeyDefault
 		case "full":
 			script = grants.ValkeyFullViews
+		default:
+			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
+			return
+		}
+	case "sentinel":
+		switch mode {
+		case "default":
+			script = grants.SentinelDefault
+		case "full":
+			script = grants.SentinelFullViews
 		default:
 			writeError(w, http.StatusBadRequest, "bad_request", "mode must be default or full")
 			return

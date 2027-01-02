@@ -134,3 +134,36 @@ func TestLatestMinorAndAdvisoriesNeverFail(t *testing.T) {
 		t.Fatalf("advisory miss = %+v, want PASS with advisory label", miss)
 	}
 }
+
+// TestFlavorAndEngineIndexing covers the M6c Sentinel lifecycle resolution:
+// a dataset that declares flavors must still resolve by engine, and
+// sentinel scans (engine "sentinel", flavor "redis"/"valkey") must resolve
+// through flavor-first lookup to the upstream dataset.
+func TestFlavorAndEngineIndexing(t *testing.T) {
+	cat, err := NewCatalog(Dataset{
+		Engine:         "redis",
+		Flavors:        []string{"redis"},
+		AsOf:           "2026-12-29",
+		Source:         "https://example.com/redis",
+		StaleAfterDays: 3650,
+		Lines:          []Line{{Cycle: "8.2", EOLDate: "2030-09-01"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2027, 1, 2, 0, 0, 0, 0, time.UTC)
+	v, err := checks.ParseVersion("redis", "8.2.1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct{ engine, flavor string }{
+		{engine: "redis", flavor: "redis"},
+		{engine: "redis", flavor: ""},
+		{engine: "sentinel", flavor: "redis"},
+	} {
+		out := cat.EvaluateEOL(tc.engine, tc.flavor, v, now)
+		if out.Status != core.StatusPass {
+			t.Fatalf("%s/%s = %+v, want PASS", tc.engine, tc.flavor, out)
+		}
+	}
+}

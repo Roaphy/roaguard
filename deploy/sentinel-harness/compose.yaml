@@ -1,0 +1,89 @@
+name: roaguard-sentinel-harness
+
+# Master + Sentinel pairs on host networking (master 6391, Sentinel 26379).
+# Profiles run sequentially (never concurrently). Hardened Sentinels are
+# TLS-only on 26379 with the default user off, a dedicated peer user, and a
+# least-privilege scanner ACL user; their masters require auth and are
+# reached with a dedicated sentinel ACL user. Weak Sentinels are plaintext
+# with the factory default user and hostname resolution/announcement on.
+x-tcp-healthcheck-master: &master-healthcheck
+  test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/6391'"]
+  interval: 2s
+  timeout: 3s
+  retries: 60
+  start_period: 5s
+
+x-tcp-healthcheck-sentinel: &sentinel-healthcheck
+  test: ["CMD-SHELL", "bash -ec 'exec 3<>/dev/tcp/127.0.0.1/26379'"]
+  interval: 2s
+  timeout: 3s
+  retries: 60
+  start_period: 5s
+
+services:
+  redis-sentinel-hardened-master:
+    image: redis:8.2@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+    network_mode: host
+    command: ["redis-server", "/etc/redis/master.conf"]
+    volumes:
+      - ${ROAGUARD_MASTER_CONF:?set ROAGUARD_MASTER_CONF}:/etc/redis/master.conf:ro
+    healthcheck: *master-healthcheck
+
+  redis-sentinel-hardened:
+    image: redis:8.2@sha256:af882a19a8c1a631440473ac3442aa399d0c3440a8f2634e74f3e8926d8038a8
+    network_mode: host
+    command: ["redis-sentinel", "/harness-conf/sentinel.conf"]
+    volumes:
+      # Directory mount (writable): Sentinel rewrites its config file.
+      - ${ROAGUARD_SENTINEL_CONF_DIR:?set ROAGUARD_SENTINEL_CONF_DIR}:/harness-conf
+      - ${ROAGUARD_SENTINEL_TLS_DIR:?set ROAGUARD_SENTINEL_TLS_DIR}:/harness-tls:ro
+    healthcheck: *sentinel-healthcheck
+
+  redis-sentinel-weak-master:
+    image: redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+    network_mode: host
+    command: ["redis-server", "/etc/redis/master.conf"]
+    volumes:
+      - ${ROAGUARD_MASTER_CONF:?set ROAGUARD_MASTER_CONF}:/etc/redis/master.conf:ro
+    healthcheck: *master-healthcheck
+
+  redis-sentinel-weak:
+    image: redis:7.4@sha256:19f8c410eb398a34e767a57c9fd37cb9fb6e8c7b34439db8e8b856d861c10669
+    network_mode: host
+    command: ["redis-sentinel", "/harness-conf/sentinel.conf"]
+    volumes:
+      - ${ROAGUARD_SENTINEL_CONF_DIR:?set ROAGUARD_SENTINEL_CONF_DIR}:/harness-conf
+    healthcheck: *sentinel-healthcheck
+
+  valkey-sentinel-hardened-master:
+    image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    network_mode: host
+    command: ["valkey-server", "/etc/redis/master.conf"]
+    volumes:
+      - ${ROAGUARD_MASTER_CONF:?set ROAGUARD_MASTER_CONF}:/etc/redis/master.conf:ro
+    healthcheck: *master-healthcheck
+
+  valkey-sentinel-hardened:
+    image: valkey/valkey:8.1@sha256:77155c89fcd7fd7a2c129f308630ca0807dc152b913897c7b03e5cfc29197dc0
+    network_mode: host
+    command: ["valkey-sentinel", "/harness-conf/sentinel.conf"]
+    volumes:
+      - ${ROAGUARD_SENTINEL_CONF_DIR:?set ROAGUARD_SENTINEL_CONF_DIR}:/harness-conf
+      - ${ROAGUARD_SENTINEL_TLS_DIR:?set ROAGUARD_SENTINEL_TLS_DIR}:/harness-tls:ro
+    healthcheck: *sentinel-healthcheck
+
+  valkey-sentinel-weak-master:
+    image: valkey/valkey:8.0@sha256:26ee2f6b081262599637dc529105c70e068d35419dcb825de969874db6b153ac
+    network_mode: host
+    command: ["valkey-server", "/etc/redis/master.conf"]
+    volumes:
+      - ${ROAGUARD_MASTER_CONF:?set ROAGUARD_MASTER_CONF}:/etc/redis/master.conf:ro
+    healthcheck: *master-healthcheck
+
+  valkey-sentinel-weak:
+    image: valkey/valkey:8.0@sha256:26ee2f6b081262599637dc529105c70e068d35419dcb825de969874db6b153ac
+    network_mode: host
+    command: ["valkey-sentinel", "/harness-conf/sentinel.conf"]
+    volumes:
+      - ${ROAGUARD_SENTINEL_CONF_DIR:?set ROAGUARD_SENTINEL_CONF_DIR}:/harness-conf
+    healthcheck: *sentinel-healthcheck

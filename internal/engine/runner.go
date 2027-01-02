@@ -80,8 +80,8 @@ func (r *Runner) Run(ctx context.Context, scanID string, targets []collector.Tar
 		if !target.TLSVerified {
 			result.TLSVerificationDisabled = true
 		}
-		if strings.EqualFold(target.Engine, "proxysql") && target.Mode == core.ModeFull {
-			result.ReadWriteCredentialWarning = core.ReadWriteCredentialWarningText
+		if warning := core.ReadWriteCredentialWarning(target.Engine, target.Mode); warning != "" {
+			result.ReadWriteCredentialWarning = warning
 		}
 		r.reportProgress(ProgressEvent{ScanID: scanID, Target: target.Name, Phase: PhaseTargetStarted})
 		tInfo, findings := r.scanTarget(ctx, scanID, target, redactor, started)

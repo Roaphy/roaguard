@@ -2,7 +2,7 @@
 
 Generated 2027-01-02 by `scripts/verify-ledger/verify.py`. Re-run it to refresh; it never guesses.
 
-**364 verified · 0 failed · 0 unavailable** (of 364 claims).
+**379 verified · 0 failed · 0 unavailable** (of 379 claims).
 
 How to read this:
 
@@ -400,6 +400,21 @@ Source commits:
 | LIFE-VALKEY-9.0 | Valkey 9.0 maintenance ends 2028-10-21, extended security ends 2028-10-21 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.0: eol=2028-10-21 (latest 9.0.9, releaseDate=2025-10-21) |
 | LIFE-VALKEY-9.1 | Valkey 9.1 maintenance ends 2029-05-19, extended security ends 2031-05-19 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.1: eol=2031-05-19 (latest 9.1.5, releaseDate=2026-05-19) |
 | LIFE-VALKEY-9.2 | Valkey 9.2 maintenance ends 2029-11-19, extended security ends 2031-11-19 (official releases policy) | VERIFIED | <https://valkey.io/topics/releases/> | cycle 9.2: eol=2031-11-19 (latest 9.2.2, releaseDate=2026-11-19) |
+| SEN-7.4-SENTINEL-CFGGET | SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel |
+| SEN-7.4-SENTINEL-AUTH | SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | +; } if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) { addReplyBulkCString(c, "sen |
+| SEN-7.4-CMD-WRITE | SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | } } else if (!strcasecmp(c->argv[1]->ptr,"failover")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance |
+| SEN-8.2-SENTINEL-CFGGET | SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel |
+| SEN-8.2-SENTINEL-AUTH | SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials) | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | +; } if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) { addReplyBulkCString(c, "sen |
+| SEN-8.2-CMD-WRITE | SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig | VERIFIED | <https://redis.io/docs/latest/operate/oss_and_stack/management/sentinel/> | } } else if (!strcasecmp(c->argv[1]->ptr,"failover")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance |
+| SEN-VK7.2-SENTINEL-CFGGET | SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames | VERIFIED | <https://valkey.io/topics/sentinel/> | elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel |
+| SEN-VK7.2-SENTINEL-AUTH | SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials) | VERIFIED | <https://valkey.io/topics/sentinel/> | +; } if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) { addReplyBulkCString(c, "sen |
+| SEN-VK7.2-CMD-WRITE | SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig | VERIFIED | <https://valkey.io/topics/sentinel/> | } } else if (!strcasecmp(c->argv[1]->ptr,"failover")) { /* SENTINEL FAILOVER <master-name> */ sentinelRedisInstance |
+| SEN-VK8.0-SENTINEL-CFGGET | SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames | VERIFIED | <https://valkey.io/topics/sentinel/> | elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel |
+| SEN-VK8.0-SENTINEL-AUTH | SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials) | VERIFIED | <https://valkey.io/topics/sentinel/> | +; } if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) { addReplyBulkCString(c, "sen |
+| SEN-VK8.0-CMD-WRITE | SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig | VERIFIED | <https://valkey.io/topics/sentinel/> | } } else if (!strcasecmp(c->argv[1]->ptr, "failover")) { /* SENTINEL FAILOVER <primary-name> */ sentinelValkeyInstanc |
+| SEN-VK8.1-SENTINEL-CFGGET | SENTINEL CONFIG GET exposes resolve-hostnames and announce-hostnames | VERIFIED | <https://valkey.io/topics/sentinel/> | elSetCommand(client *c); void sentinelConfigGetCommand(client *c); void sentinelConfigSetCommand(client *c); /* this array is used for sentinel |
+| SEN-VK8.1-SENTINEL-AUTH | SENTINEL CONFIG GET exposes sentinel-user and sentinel-pass (peer Sentinel credentials) | VERIFIED | <https://valkey.io/topics/sentinel/> | +; } if (stringmatch(pattern, "sentinel-user", 1) && !dictFind(d, "sentinel-user")) { addReplyBulkCString(c, "sen |
+| SEN-VK8.1-CMD-WRITE | SENTINEL dispatch includes write subcommands set/config/failover/reset/monitor/remove/flushconfig | VERIFIED | <https://valkey.io/topics/sentinel/> | } } else if (!strcasecmp(c->argv[1]->ptr, "failover")) { /* SENTINEL FAILOVER <primary-name> */ sentinelValkeyInstanc |
 
 ## Notes
 
@@ -441,3 +456,18 @@ Source commits:
 - **LIFE-VALKEY-9.0**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
 - **LIFE-VALKEY-9.1**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
 - **LIFE-VALKEY-9.2**: Third-party aggregator; cross-check against Valkey releases/versioning page. Lifecycle YAML uses the maintenance end date.
+- **SEN-7.4-SENTINEL-CFGGET**: M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.
+- **SEN-7.4-SENTINEL-AUTH**: sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.
+- **SEN-7.4-CMD-WRITE**: Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).
+- **SEN-8.2-SENTINEL-CFGGET**: M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.
+- **SEN-8.2-SENTINEL-AUTH**: sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.
+- **SEN-8.2-CMD-WRITE**: Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).
+- **SEN-VK7.2-SENTINEL-CFGGET**: M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.
+- **SEN-VK7.2-SENTINEL-AUTH**: sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.
+- **SEN-VK7.2-CMD-WRITE**: Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).
+- **SEN-VK8.0-SENTINEL-CFGGET**: M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.
+- **SEN-VK8.0-SENTINEL-AUTH**: sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.
+- **SEN-VK8.0-CMD-WRITE**: Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).
+- **SEN-VK8.1-SENTINEL-CFGGET**: M6c asserts resolve-hostnames=no and announce-hostnames=no via SENTINEL CONFIG GET.
+- **SEN-VK8.1-SENTINEL-AUTH**: sentinel-user/sentinel-pass are the credentials a Sentinel presents to peer Sentinels; M6c projects them to set/unset booleans. Per-master auth-pass/auth-user are not exposed read-only.
+- **SEN-VK8.1-CMD-WRITE**: Backs RG-SN-AUTH-002: these write subcommands must never be granted to scanner or application accounts (bare +sentinel includes them).
