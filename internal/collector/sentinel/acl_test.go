@@ -44,13 +44,16 @@ func TestDefaultPort(t *testing.T) {
 }
 
 func TestParseACLEntryRestrictedSentinelScanner(t *testing.T) {
-	line := "user roaguard_scan on #abc123hash +ping +hello +info +config|get +acl|list +acl|getuser +acl|whoami +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|sentinels +sentinel|get-master-addr-by-name +sentinel|config|get resetkeys -@all"
+	line := "user roaguard_scan on #abc123hash +ping +hello +info +config|get +acl|list +acl|getuser +acl|whoami +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name +sentinel|config -sentinel|config|set resetkeys -@all"
 	e := parseACLEntry(line)
 	if e.User != "roaguard_scan" || !e.On || e.NoPass || !e.HasPassword || e.KeyPatterns != 0 || e.DangerousGrants {
 		t.Fatalf("restricted entry misparsed: %+v", e)
 	}
+	if !hasDenied(e.DeniedCommands, "sentinel|config|set") {
+		t.Fatalf("paired denial not parsed: %+v", e)
+	}
 	for _, cmd := range e.Commands {
-		if !allowedScannerCommand(cmd) {
+		if !allowedScannerCommand(cmd, e.DeniedCommands) {
 			t.Fatalf("scanner command %q not in allowlist", cmd)
 		}
 	}
@@ -80,7 +83,7 @@ func TestParseACLEntryDangerousSentinelGrants(t *testing.T) {
 			if cmd == "ping" {
 				continue
 			}
-			if allowedScannerCommand(cmd) {
+			if allowedScannerCommand(cmd, e.DeniedCommands) {
 				t.Fatalf("dangerous command %q wrongly allowed (line %q)", cmd, line)
 			}
 		}

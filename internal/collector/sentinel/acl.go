@@ -22,6 +22,7 @@ type aclEntry struct {
 	HasPassword         bool
 	KeyPatterns         int
 	Commands            []string
+	DeniedCommands      []string
 	PasswordlessEnabled bool
 	DangerousGrants     bool
 }
@@ -70,10 +71,12 @@ func parseACLEntry(line string) aclEntry {
 			entry.KeyPatterns++
 		case strings.HasPrefix(tok, "+"):
 			entry.Commands = append(entry.Commands, strings.ToLower(strings.TrimPrefix(tok, "+")))
+		case strings.HasPrefix(tok, "-"):
+			entry.DeniedCommands = append(entry.DeniedCommands, strings.ToLower(strings.TrimPrefix(tok, "-")))
 		}
 	}
 	entry.PasswordlessEnabled = entry.On && !entry.HasPassword
-	entry.DangerousGrants = hasDangerousGrants(entry.Commands)
+	entry.DangerousGrants = hasDangerousGrants(entry.Commands, entry.DeniedCommands)
 	return entry
 }
 
@@ -102,6 +105,8 @@ func parseACLGetUser(username string, raw *goredis.ACLUser) aclEntry {
 		for _, tok := range strings.Fields(sel.Commands) {
 			if strings.HasPrefix(tok, "+") {
 				entry.Commands = append(entry.Commands, strings.ToLower(strings.TrimPrefix(tok, "+")))
+			} else if strings.HasPrefix(tok, "-") {
+				entry.DeniedCommands = append(entry.DeniedCommands, strings.ToLower(strings.TrimPrefix(tok, "-")))
 			}
 		}
 		for _, pat := range strings.Fields(sel.Keys) {
@@ -111,7 +116,7 @@ func parseACLGetUser(username string, raw *goredis.ACLUser) aclEntry {
 		}
 	}
 	entry.PasswordlessEnabled = entry.On && !entry.HasPassword
-	entry.DangerousGrants = hasDangerousGrants(entry.Commands)
+	entry.DangerousGrants = hasDangerousGrants(entry.Commands, entry.DeniedCommands)
 	return entry
 }
 
@@ -143,11 +148,26 @@ var dangerousCommands = map[string]bool{
 
 // hasDangerousGrants reports whether any granted command token is a
 // dangerous full command, category, or Sentinel write subcommand. Explicit
-// read-only subcommand grants such as "sentinel|masters" and
-// "sentinel|config|get" are not dangerous by themselves.
-func hasDangerousGrants(commands []string) bool {
+// read-only subcommand grants such as "sentinel|masters" are not dangerous
+// by themselves. The one paired-grant exception is "sentinel|config": ACL
+// supports only one pipe level, so SENTINEL CONFIG GET cannot be granted
+// directly; "+sentinel|config -sentinel|config|set" nets out to
+// CONFIG GET only and is not dangerous when the paired denial is present.
+func hasDangerousGrants(commands, denied []string) bool {
 	for _, cmd := range commands {
+		if cmd == "sentinel|config" && hasDenied(denied, "sentinel|config|set") {
+			continue
+		}
 		if dangerousCommands[cmd] {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDenied(denied []string, want string) bool {
+	for _, d := range denied {
+		if d == want {
 			return true
 		}
 	}
@@ -156,9 +176,12 @@ func hasDangerousGrants(commands []string) bool {
 
 // allowedScannerCommand is the SelfCheck allowlist: audit-read commands
 // only. Note the deliberate absence of every Sentinel write subcommand
-// (set, config|set, failover, reset, monitor, remove, flushconfig) and of
-// bare "sentinel" / "sentinel|config" grants.
-func allowedScannerCommand(cmd string) bool {
+// (set, failover, reset, monitor, remove, flushconfig) and of bare
+// "sentinel" grants. "sentinel|config" is accepted only with the paired
+// "-sentinel|config|set" denial (see hasDangerousGrants); the DSL token
+// "sentinel|config|get" is also accepted for forward compatibility with
+// servers whose ACL LIST normalizes the pair that way.
+func allowedScannerCommand(cmd string, denied []string) bool {
 	switch cmd {
 	case "ping", "hello", "auth", "info", "config|get",
 		"acl|list", "acl|getuser", "acl|whoami",
@@ -167,6 +190,8 @@ func allowedScannerCommand(cmd string) bool {
 		"sentinel|sentinels", "sentinel|get-master-addr-by-name",
 		"sentinel|config|get":
 		return true
+	case "sentinel|config":
+		return hasDenied(denied, "sentinel|config|set")
 	}
 	return false
 }

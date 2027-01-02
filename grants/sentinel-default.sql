@@ -9,13 +9,15 @@
 #     data-node commands of any kind.
 #   - Only audit-read commands: PING, HELLO, INFO, CONFIG|GET,
 #     ACL|LIST, ACL|GETUSER, ACL|WHOAMI, CLIENT|SETINFO, and the read-only
-#     SENTINEL subcommands (MASTERS, MASTER, REPLICAS, SENTINELS,
-#     GET-MASTER-ADDR-BY-NAME, CONFIG|GET).
+#     SENTINEL subcommands (MASTERS, MASTER, REPLICAS,
+#     GET-MASTER-ADDR-BY-NAME, CONFIG|GET via the paired grant below).
 #   - SENTINEL SET, SENTINEL CONFIG SET, FAILOVER, RESET, MONITOR,
 #     REMOVE and FLUSHCONFIG are deliberately NOT granted: they reconfigure
-#     monitoring/topology and must stay admin-only. A bare +sentinel or
-#     +sentinel|config grant would include the write forms, so always use
-#     the explicit read-only subcommand restrictions above.
+#     monitoring/topology and must stay admin-only. A bare +sentinel grant
+#     would include every write form. ACL supports only one pipe level, so
+#     SENTINEL CONFIG GET is granted as the pair "+sentinel|config
+#     -sentinel|config|set" (net effect: CONFIG GET only; the collector's
+#     SelfCheck accepts sentinel|config only with that paired denial).
 #   - sentinel-pass / sentinel-user (the credentials Sentinel itself
 #     presents to masters/replicas) and requirepass values seen via
 #     CONFIG GET are reduced to set/unset booleans inside the collector;
@@ -23,7 +25,7 @@
 #   - SENTINEL MASTERS output is projected the same way: auth-pass and
 #     auth-user become set/unset booleans (auth_pass_set/auth_user_set).
 
-ACL SETUSER roaguard_scan reset on >REPLACE_INTERACTIVELY resetkeys -@all +ping +hello +auth +info +config|get +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|sentinels +sentinel|get-master-addr-by-name +sentinel|config|get
+ACL SETUSER roaguard_scan reset on >REPLACE_INTERACTIVELY resetkeys -@all +ping +hello +auth +info +config|get +acl|list +acl|getuser +acl|whoami +client|setinfo +sentinel|masters +sentinel|master +sentinel|replicas +sentinel|get-master-addr-by-name +sentinel|config -sentinel|config|set
 
 # Server-side hardening guidance (apply per deployment policy):
 #
