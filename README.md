@@ -80,6 +80,35 @@ harnesses for each engine.
 - [Phase 1 verification ledger](docs/verification-ledger.md)
 - [Security policy](SECURITY.md)
 
+## Install and upgrade
+
+Download the archive for your platform from the
+[releases page](https://github.com/Roaphy/roaguard/releases/latest):
+
+| Platform | Archive |
+| --- | --- |
+| Linux x86_64 | `roaguard-<version>-linux-amd64.tar.gz` |
+| Linux arm64 | `roaguard-<version>-linux-arm64.tar.gz` |
+| macOS arm64 | `roaguard-<version>-darwin-arm64.tar.gz` |
+| Windows x86_64 | `roaguard-<version>-windows-amd64.zip` |
+
+Verify the archive against `SHA256SUMS`, unpack it, and put the binary on your
+`PATH`:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+tar -xzf roaguard-<version>-linux-amd64.tar.gz
+sudo install -m 0755 roaguard-<version>-linux-amd64/roaguard /usr/local/bin/roaguard
+roaguard version
+```
+
+On Windows, unzip the archive and add the folder with `roaguard.exe` to your
+`PATH`.
+
+To upgrade, download the newer archive, verify it with its `SHA256SUMS`, replace
+the binary, and restart any running `roaguard serve` process. Your database,
+config files, and allowlist stay where they are.
+
 ## Build and local checks
 
 ```bash
