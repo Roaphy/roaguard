@@ -232,13 +232,15 @@ run_profile() {
     [ "$flavor" = "valkey" ] && cli="valkey-cli"
     echo "test-sentinel-harness: full-mode phase ($flavor): restart sentinel with admin-tier user"
     docker compose -f "$COMPOSE_FILE" stop "$sentinel_service" >/dev/null 2>&1 || true
-    # Sentinel rewrote the conf as the container user (mode 0600); unlink
-    # it (we own the directory) before rendering the full-tier conf.
-    rm -f "$conf_dir/sentinel.conf"
+    # Sentinel rewrote its conf as the container user; render the full-tier
+    # conf into a fresh directory instead of overwriting that file.
+    local conf_full_dir="$TMP_DIR/conf-${flavor}-full"
+    mkdir -p "$conf_full_dir"
     sed -e "s/__MASTER_PASSWORD__/${ROAGUARD_MASTER_PASSWORD}/g" \
         -e "s/__PEER_PASSWORD__/${ROAGUARD_PEER_PASSWORD}/g" \
         -e "s/__SCAN_PASSWORD__/${ROAGUARD_SCAN_PASSWORD}/g" \
-        "$HARNESS_DIR/sentinel-full.conf.tmpl" >"$conf_dir/sentinel.conf"
+        "$HARNESS_DIR/sentinel-full.conf.tmpl" >"$conf_full_dir/sentinel.conf"
+    export ROAGUARD_SENTINEL_CONF_DIR="$conf_full_dir"
     docker compose -f "$COMPOSE_FILE" up -d --wait "$sentinel_service" || {
       docker compose -f "$COMPOSE_FILE" logs --no-color "$sentinel_service" || true
       exit 1
