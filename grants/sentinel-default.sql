@@ -45,4 +45,4 @@ ACL SETUSER roaguard_scan reset on >REPLACE_INTERACTIVELY resetkeys -@all +ping 
 # CONFIG SET port 0
 # CONFIG SET tls-port 26379
 # CONFIG SET tls-auth-clients optional
-# CONFIG SET tls-protocols TLSv1.2 TLSv1.3
+# CONFIG SET tls-protocols "TLSv1.2 TLSv1.3"
