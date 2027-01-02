@@ -15,6 +15,6 @@ jobs:
     name: gate
     permissions:
       contents: read
-    uses: Roaphy/.github/.github/workflows/reusable-roaphy-gate.yml@8635663e4535207e56a572e885283b688e01b461 # main
+    uses: Roaphy/.github/.github/workflows/reusable-roaphy-gate.yml@09809a81fc2e0d3ecbd6233c35e1c2a1a5e7c12b # main
     with:
       strict: true
